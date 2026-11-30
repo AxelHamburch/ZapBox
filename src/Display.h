@@ -5,6 +5,9 @@
 
 #ifdef ENABLE_DISPLAY
 
+// Orange used by all orange themes, identical on every display (RGB565 of #FF7700).
+constexpr uint16_t COLOR_ORANGE = 0xFBA0;
+
 // Must be called once in setup() BEFORE any display function.
 // Creates the recursive FreeRTOS mutex that serializes all SPI/TFT access
 // across Core 0 (Task1 button callbacks) and Core 1 (main loop).

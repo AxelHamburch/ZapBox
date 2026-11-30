@@ -338,10 +338,9 @@ struct T35AmbientConfig {
   // Derived: total number of independent payment channels (CH01 + relay/servo CH02-CH06)
   int paymentChannelCount = 1;
 
-  // Derived: CH04 (GPIO 5) is unused, so GPIO 5 stays an input and carries the
-  // battery voltage divider. Any actor/ambient use of CH04 turns the pin into an
-  // output and kills the measurement — see Battery.cpp.
-  bool batteryEnabled = true;
+  // Derived: CH04 (GPIO 5) is set to "battery", so the voltage divider on that
+  // pin is measured. Every other CH04 mode leaves the gauge off — see Battery.cpp.
+  bool batteryEnabled = false;
 
   // ── Per-channel servo configuration ──────────────────────────────────
   // A channel set to "servo180"/"servo360" drives a servo (with these

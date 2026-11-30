@@ -937,13 +937,14 @@ void readFiles()
       }
 
       // One channel sits on GPIO 5, which also carries the battery voltage
-      // divider. Leaving that channel off keeps the pin an input and enables the
-      // battery gauge; a relay/servo/ambient turns the pin into an output, and a
-      // sensor claims it as a digital input — either way the measurement is gone.
+      // divider. Setting that channel to "battery" enables the battery gauge.
+      // "off" leaves the gauge disabled; a relay/servo/ambient turns the pin into
+      // an output and a sensor claims it as a digital input — either way the
+      // measurement is gone. "battery" counts as an unused channel everywhere else.
       // Look the channel up rather than hard-coding it, so the next re-ordering
       // of the pin map cannot silently break this.
       const int batCh = t35AmbientConfig.channelIndexForGpio(PIN_BAT_ADC);
-      t35AmbientConfig.batteryEnabled = (batCh >= 0) && (chMode[batCh] == "off");
+      t35AmbientConfig.batteryEnabled = (batCh >= 0) && (chMode[batCh] == "battery");
 
       t35AmbientConfig.oneForAll = (act == "one-for-all");
 
@@ -1032,7 +1033,7 @@ void readFiles()
                + " | OFA:" + (t35AmbientConfig.oneForAll ? "yes" : "no")
                + " | numSel:" + (t35AmbientConfig.numericSelect ? "yes" : "no")
                + " | paymentCh:" + t35AmbientConfig.paymentChannelCount
-               + " | battery:" + (t35AmbientConfig.batteryEnabled ? "on" : "off (CH04 in use)"));
+               + " | battery:" + (t35AmbientConfig.batteryEnabled ? "on" : "off"));
     }
     #endif
 
@@ -1736,8 +1737,8 @@ void setup()
 
   // Touch 3.5 flex channel init (JC3248W535C): CH02–CH06.
   // CH04 is GPIO 5, which also carries the battery divider — when nothing else
-  // claims it, it must stay an INPUT, otherwise driving it as an output overrides
-  // the divider and the battery gauge reads garbage.
+  // claims it ("off" or "battery"), it stays an INPUT: driving it as an output
+  // would override the divider and the battery gauge would read garbage.
   #ifdef BOARD_JC3248W535C
   {
     for (int i = 0; i < T35AmbientConfig::FLEX_COUNT; i++) {
@@ -1765,7 +1766,7 @@ void setup()
           Serial.printf("[FLEX] GPIO %d initialized as OUTPUT LOW (relay)\n", gpio);
         }
       } else if (gpio == PIN_BAT_ADC) {
-        Serial.printf("[FLEX] GPIO %d: off — left as INPUT for the battery gauge\n", gpio);
+        Serial.printf("[FLEX] GPIO %d: unused — left as INPUT (battery divider)\n", gpio);
       } else {
         // Unused output: hold it LOW instead of leaving it floating, otherwise a
         // relay board with a pull-up keeps the channel permanently on.
@@ -1841,7 +1842,7 @@ void setup()
     // GPIO 5 (CH04) doubles as the battery ADC input. Driving it as an output
     // would override the divider, so leave it alone unless CH04 is in use.
     if (p == PIN_BAT_ADC && t35AmbientConfig.batteryEnabled) {
-      Serial.printf("[RELAY] Skipping GPIO %d (battery gauge — CH04 unused)\n", p);
+      Serial.printf("[RELAY] Skipping GPIO %d (battery gauge on CH04)\n", p);
       continue;
     }
     #endif
