@@ -131,7 +131,8 @@ inline void ensureCorrectRotation() {
 
 // Available TFT_eSPI standard colors:
 // Basic: TFT_BLACK, TFT_WHITE, TFT_RED, TFT_GREEN, TFT_BLUE
-// Extended: TFT_CYAN, TFT_MAGENTA, TFT_YELLOW, TFT_ORANGE, TFT_PINK, TFT_GREENYELLOW
+// Extended: TFT_CYAN, TFT_MAGENTA, TFT_YELLOW, TFT_PINK, TFT_GREENYELLOW
+// Orange: always COLOR_ORANGE (Display.h), not the library's TFT_ORANGE
 // Dark: TFT_DARKGREY, TFT_DARKGREEN, TFT_DARKCYAN, TFT_MAROON, TFT_PURPLE, TFT_OLIVE
 // Light: TFT_LIGHTGREY, TFT_NAVY, TFT_BROWN
 // Custom RGB565: 0xRRRR (5 bits red, 6 bits green, 5 bits blue)
@@ -157,17 +158,17 @@ const ThemeConfig themeConfigs[] = {
   {"darkblue-lightgrey", TFT_NAVY, TFT_LIGHTGREY},
   {"red-green", TFT_RED, TFT_GREEN},
   {"black-blue", TFT_BLACK, TFT_BLUE},
-  {"orange-brown", TFT_ORANGE, TFT_BROWN},
+  {"orange-brown", COLOR_ORANGE, TFT_BROWN},
   {"black-yellow", TFT_BLACK, TFT_YELLOW},
-  {"black-btcorange", TFT_BLACK, 0xFCC0},
-  {"btcorange-black", 0xFCC0, TFT_BLACK},
-  {"btcorange-black-std", 0xFCC0, TFT_BLACK},
-  {"darkgrey-btcorange", TFT_DARKGREY, 0xFCC0},
+  {"black-btcorange", TFT_BLACK, COLOR_ORANGE},
+  {"btcorange-black", COLOR_ORANGE, TFT_BLACK},
+  {"btcorange-black-std", COLOR_ORANGE, TFT_BLACK},
+  {"darkgrey-btcorange", TFT_DARKGREY, COLOR_ORANGE},
   {"zapbox", 0xFEA0, TFT_BLACK},
   {"maroon-magenta", TFT_MAROON, TFT_MAGENTA},
   {"black-red", TFT_BLACK, TFT_RED},
-  {"brown-orange", TFT_BROWN, TFT_ORANGE},
-  {"black-orange", TFT_BLACK, TFT_ORANGE},
+  {"brown-orange", TFT_BROWN, COLOR_ORANGE},
+  {"black-orange", TFT_BLACK, COLOR_ORANGE},
   {"white-darkcyan", TFT_WHITE, TFT_DARKCYAN},
   {"white-navy", TFT_WHITE, TFT_NAVY},
   {"white-navy-std", TFT_WHITE, TFT_NAVY},
@@ -1350,7 +1351,7 @@ void showProductQRScreen(String label, int pin)
     bg = 0xFEA0;
   } else if (displayConfig.theme == "btcorange-black") {
     fg = TFT_BLACK;
-    bg = 0xFCC0;
+    bg = COLOR_ORANGE;
   } else if (displayConfig.theme == "white-navy") {
     fg = TFT_NAVY;
     bg = TFT_WHITE;

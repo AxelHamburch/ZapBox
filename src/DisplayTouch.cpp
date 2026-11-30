@@ -46,7 +46,6 @@ static inline bool isPortrait() { return s_oriMode >= 2; }
 #define TFT_CYAN        0x07FF
 #define TFT_MAGENTA     0xF81F
 #define TFT_YELLOW      0xFFE0
-#define TFT_ORANGE      0xFD20
 #define TFT_DARKGREY    0x7BEF
 #define TFT_LIGHTGREY   0xC618
 #define TFT_NAVY        0x000F
@@ -63,7 +62,6 @@ uint16_t themeForeground = TFT_BLACK;
 uint16_t themeBackground = TFT_WHITE;
 
 // Special non-standard accent colors used by some themes
-#define COLOR_BTCORANGE    0xFCC0
 #define COLOR_ZAPBOX_AMBER 0xFEA0
 
 // ============================================================================
@@ -87,17 +85,17 @@ static const ThemeConfig themeConfigs[] = {
   {"darkblue-lightgrey",     TFT_NAVY,           TFT_LIGHTGREY,   false},
   {"red-green",              TFT_RED,            TFT_GREEN,       false},
   {"black-blue",             TFT_BLACK,          TFT_BLUE,        false},
-  {"orange-brown",           TFT_ORANGE,         TFT_BROWN,       false},
+  {"orange-brown",           COLOR_ORANGE,       TFT_BROWN,       false},
   {"black-yellow",           TFT_BLACK,          TFT_YELLOW,      false},
-  {"black-btcorange",        TFT_BLACK,          COLOR_BTCORANGE, false},
-  {"btcorange-black",        COLOR_BTCORANGE,    TFT_BLACK,       false}, // inv. QR: orange modules on black
-  {"btcorange-black-std",    COLOR_BTCORANGE,    TFT_BLACK,       true},  // std. QR: black modules on orange
-  {"darkgrey-btcorange",     TFT_DARKGREY,       COLOR_BTCORANGE, false},
+  {"black-btcorange",        TFT_BLACK,          COLOR_ORANGE,    false},
+  {"btcorange-black",        COLOR_ORANGE,       TFT_BLACK,       false}, // inv. QR: orange modules on black
+  {"btcorange-black-std",    COLOR_ORANGE,       TFT_BLACK,       true},  // std. QR: black modules on orange
+  {"darkgrey-btcorange",     TFT_DARKGREY,       COLOR_ORANGE,    false},
   {"zapbox",                 COLOR_ZAPBOX_AMBER, TFT_BLACK,       true},
   {"maroon-magenta",         TFT_MAROON,         TFT_MAGENTA,     false},
   {"black-red",              TFT_BLACK,          TFT_RED,         false},
-  {"brown-orange",           TFT_BROWN,          TFT_ORANGE,      false},
-  {"black-orange",           TFT_BLACK,          TFT_ORANGE,      false},
+  {"brown-orange",           TFT_BROWN,          COLOR_ORANGE,    false},
+  {"black-orange",           TFT_BLACK,          COLOR_ORANGE,    false},
   {"white-darkcyan",         TFT_WHITE,          TFT_DARKCYAN,    false},
   {"white-navy",             TFT_WHITE,          TFT_NAVY,        false}, // inv. QR: white modules on navy
   {"white-navy-std",         TFT_WHITE,          TFT_NAVY,        true},  // std. QR: navy modules on white
@@ -2067,7 +2065,9 @@ static void drawMiniPosBattery(int rightX, int cy) {
 
 static void drawMiniPosAmountBox(int bx, int by, int bw, int bh) {
     drawRectBorder(bx, by, bw, bh, 2, themeForeground);
-    uint16_t txtColor = miniPosState.amountLocked ? TFT_ORANGE : themeForeground;
+    // Locked "Last Pay" amount is orange, except on orange backgrounds where it would vanish
+    bool orangeText = miniPosState.amountLocked && themeBackground != COLOR_ORANGE;
+    uint16_t txtColor = orangeText ? COLOR_ORANGE : themeForeground;
     const char *txt = (miniPosState.numChars > 0) ? miniPosState.amount : "";
     if (*txt) {
         drawCenter(bx + bw / 2, by + bh / 2, txt, txtColor, themeBackground, 3);
