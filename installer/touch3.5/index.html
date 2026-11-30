@@ -231,7 +231,6 @@
                     <select name="theme" id="theme">
                         <option value="btcorange-black">BTC ORANGE &amp; BLACK — text: orange / QR: orange</option>
                         <option value="btcorange-black-std">BTC ORANGE &amp; BLACK — text: orange / QR: black</option>
-                        <option value="black-btcorange">BLACK &amp; BTC ORANGE</option>
                         <option value="zapbox">GOLD &amp; BLACK — text: gold / QR: black</option>
                         <option value="black-white" selected>BLACK &amp; WHITE (default)</option>
                         <option value="black-lightgrey">BLACK &amp; LIGHT GREY (for dark environments)</option>
@@ -392,10 +391,13 @@
                             <p style="margin:6px 0 0 0; font-size:11px; color:#888; font-style:italic;">90 = stop / &lt;90 = CCW / &gt;90 = CW.<br>0 ms = spin until action time ends.</p>
                         </div>
                     </div>
-                    <div style="margin-top: 10px;">
+                    <!-- Moved into #miniPosCh04Slot in Mini-PoS mode (see updateMultiControlState) -->
+                    <div id="ch04Home" style="display: none;"></div>
+                    <div id="ch04Block" style="margin-top: 10px;">
                         <label for="ch04Mode">CH04 — GPIO 5 <span style="font-weight:normal; color:#888; font-size:12px;">(sensor capable · shared with the battery gauge)</span></label>
                         <select name="ch04Mode" id="ch04Mode">
-                            <option value="off" selected>Off (default) — GPIO 5 measures the battery 🔋</option>
+                            <option value="off" selected>Off (default)</option>
+                            <option value="battery">Off — GPIO 5 measures the battery 🔋</option>
                             <option value="relay">Relay</option>
                             <option value="servo180">Servo 180°</option>
                             <option value="servo360">Servo 360° (continuous)</option>
@@ -404,7 +406,7 @@
                             <option value="sensor-level">Sensor — Level monitoring</option>
                             <option value="ambient-light">Ambient Light (synced with display)</option>
                         </select>
-                        <p style="margin-top: 6px; color: #888; font-size: 12px;"><i><strong>🔋 Battery:</strong> GPIO 5 carries the battery voltage divider. While CH04 is <strong>Off</strong>, the charge level is shown in the Mini-PoS entry screen. Any other setting — relay, servo, sensor or ambient — claims the pin and <strong>disables the battery display</strong>.</i></p>
+                        <p id="ch04BatteryInfo" style="display: none; margin-top: 6px; color: #888; font-size: 12px;"><i><strong>🔋 Battery:</strong> GPIO 5 carries the battery voltage divider. While CH04 is <strong>Off</strong>, the charge level is shown in the Mini-PoS entry screen. Any other setting — relay, servo, sensor or ambient — claims the pin and <strong>disables the battery display</strong>.</i></p>
                         <div id="ch04Servo180Box" class="t35Servo180Box" style="display:none; margin-top:8px; padding:10px; background:#f0f0f0; border-radius:6px;">
                             <p style="margin:0 0 8px 0; color:#333; font-weight:bold; font-size:12px;">180° Servo</p>
                             <div><label for="ch04Servo180Start">Start angle (°)</label><input type="number" id="ch04Servo180Start" name="ch04Servo180Start" min="0" max="180" value="0"></div>
@@ -549,6 +551,8 @@
                         </select>
                     </div>
                 </div>
+                <!-- In Mini-PoS mode the CH04 (battery) field is moved here (see updateMultiControlState) -->
+                <div id="miniPosCh04Slot"></div>
                 <!-- In Mini-PoS mode the shared Activation Options block is moved here (see updateMultiControlState) -->
                 <div id="miniPosActivationSlot"></div>
                 <p style="color: #888; margin: 14px 0 0 0;"><i><strong>Note:</strong> <em>Activation Options — One for All</em> is not available in Mini-PoS when <em>Numerical Product Selection</em> is set to <em>Yes</em> in Multi-channel mode — switch it to <em>No</em> first.</i></p>
@@ -1565,6 +1569,8 @@
                 // Some config keys differ from their HTML element id (legacy naming).
                 const idMap = { "wifipassword": "wifiPassword" };
                 for (const item of configData) {
+                    // BLACK & BTC ORANGE was merged into BLACK & ORANGE (same colors)
+                    if (item.name === 'theme' && item.value === 'black-btcorange') item.value = 'black-orange';
                     if (item.name && item.value !== undefined) {
                         const elId = idMap[item.name] || item.name;
                         const el = document.getElementById(elId);
@@ -1921,6 +1927,9 @@
                 if (box180) box180.style.display = (mode === 'servo180') ? 'block' : 'none';
                 if (box360) box360.style.display = (mode === 'servo360') ? 'block' : 'none';
             });
+            const batteryInfo = document.getElementById('ch04BatteryInfo');
+            const ch04 = document.getElementById('ch04Mode');
+            if (batteryInfo && ch04) batteryInfo.style.display = (ch04.value === 'battery') ? 'block' : 'none';
         }
 
         (function() {
@@ -1979,6 +1988,18 @@
                     if (activation.parentNode !== activationSlot) activationSlot.appendChild(activation);
                 } else if (activationHome.nextSibling !== activation) {
                     activationHome.parentNode.insertBefore(activation, activationHome.nextSibling);
+                }
+            }
+            // The battery gauge lives on the Mini-PoS screen but is selected via CH04, and the
+            // multi-channel fields are hidden in Mini-PoS mode — so move the CH04 field over.
+            const ch04Block = document.getElementById('ch04Block');
+            const ch04Home  = document.getElementById('ch04Home');
+            const ch04Slot  = document.getElementById('miniPosCh04Slot');
+            if (ch04Block && ch04Home && ch04Slot) {
+                if (mode === 'minipos') {
+                    if (ch04Block.parentNode !== ch04Slot) ch04Slot.appendChild(ch04Block);
+                } else if (ch04Home.nextElementSibling !== ch04Block) {
+                    ch04Home.parentNode.insertBefore(ch04Block, ch04Home.nextSibling);
                 }
             }
             // Activation Options (One for All) apply to Multi-channel, Mini-PoS, and mode-select
@@ -2134,7 +2155,8 @@
                     row('Wallet Invoice Key', inputVal('miniPosInvoiceKey')) +
                     row('Currency', inputVal('miniPosCurrency')) +
                     row('Decimal separator', selText('miniPosDecimal')) +
-                    (zbMode === 'minipos' ? row('Activation Options', selText('t35ActivationMode')) : ''));
+                    (zbMode === 'minipos' ? row('CH04 (GPIO 5)', selText('ch04Mode')) +
+                        row('Activation Options', selText('t35ActivationMode')) : ''));
             }
 
             // Authy (LNURL-auth)

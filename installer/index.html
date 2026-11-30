@@ -278,7 +278,6 @@
                     <select name="theme" id="theme">
                         <option value="btcorange-black">BTC ORANGE & BLACK — text: orange / QR: black</option>
                         <option value="btcorange-black-std">BTC ORANGE & BLACK — text: orange / QR: orange</option>
-                        <option value="black-btcorange">BLACK & BTC ORANGE</option>
                         <option value="zapbox">GOLD & BLACK — text: gold / QR: black</option>
                         <option value="black-white" selected>BLACK & WHITE (default)</option>
                         <option value="black-lightgrey">BLACK & LIGHT GREY (for dark environments)</option>
@@ -1653,6 +1652,8 @@
                 config[3].value = configData[3]?.value || "bech32"; // qrFormat
                 config[4].value = configData[4].value; // orientation
                 config[5].value = configData[5]?.value || "black-white"; // theme
+                // BLACK & BTC ORANGE was merged into BLACK & ORANGE (same colors)
+                if (config[5].value === "black-btcorange") config[5].value = "black-orange";
                 config[6].value = configData[6]?.value || ""; // thresholdKey
                 config[7].value = configData[7]?.value || ""; // thresholdAmount
                 config[8].value = configData[8]?.value || ""; // thresholdPin

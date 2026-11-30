@@ -280,7 +280,7 @@ static const int RELAY_CHANNEL_PINS[RELAY_CHANNEL_MAX] = {
 //
 // GPIO 5 is ALSO channel CH04. The two uses are mutually exclusive — driving the
 // pin as an output overrides the (high-impedance) divider. The battery gauge is
-// therefore only active while CH04 is unconfigured ("off"); see Battery.cpp.
+// therefore only active while CH04 is set to "battery"; see Battery.cpp.
 #define PIN_BAT_ADC  5
 
 // ── Vending machine sensor inputs ────────────────────────────────

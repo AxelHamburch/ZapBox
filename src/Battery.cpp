@@ -44,6 +44,7 @@ static const float BATT_CAL_B = 356.0f;
 static const int BATT_ADC_NO_CELL_THRESHOLD = 2600;   // mV at the pin
 
 static const uint32_t BATT_POLL_MS = 10000;
+static const uint32_t BATT_LOG_MS  = 30000;       // log less often than we sample
 static const int      BATT_SAMPLES = 15;          // odd -> clean median
 
 // LiPo discharge curve for the voltage UNDER LOAD — which is what we measure,
@@ -72,6 +73,7 @@ static int      s_vbatMv    = 0;
 static float    s_emaMv     = 0.0f;   // smoothed ADC reading
 static bool     s_changed   = false;
 static uint32_t s_nextPoll  = 0;
+static uint32_t s_lastLog   = 0;       // 0 = log the next reading immediately
 
 static int cmpInt(const void *a, const void *b) {
     return *(const int *)a - *(const int *)b;
@@ -121,7 +123,7 @@ void initBattery() {
     s_enabled = t35AmbientConfig.batteryEnabled;
     if (!s_enabled) {
         LOG_INFO("Battery", String("Disabled — CH04 (GPIO ") + PIN_BAT_ADC
-                          + ") is in use as a channel, so the divider cannot be read");
+                          + ") is not set to measure the battery");
         return;
     }
 
@@ -145,6 +147,7 @@ void batteryLoop() {
         s_noCell    = true;
         s_haveValue = false;
         s_emaMv     = 0.0f;   // restart smoothing when a cell shows up again
+        s_lastLog   = 0;
         return;
     }
     s_noCell = false;
@@ -173,8 +176,11 @@ void batteryLoop() {
 
     // Raw value stays in the log: this is the data the calibration gets refined
     // from once a device has been run down into the extrapolated region.
-    LOG_INFO("Battery", String("adc=") + (int)s_emaMv + " mV  vbat=" + vbat
-                      + " mV  soc=" + s_percent + "%");
+    if (s_lastLog == 0 || millis() - s_lastLog >= BATT_LOG_MS) {
+        s_lastLog = millis();
+        LOG_INFO("Battery", String("adc=") + (int)s_emaMv + " mV  vbat=" + vbat
+                          + " mV  soc=" + s_percent + "%");
+    }
 }
 
 bool batteryAvailable()  { return s_enabled && s_haveValue; }

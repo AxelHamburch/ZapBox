@@ -63,7 +63,7 @@ ESP32-S3 with a 3.5" capacitive touch display (480 × 320). The largest ZapBox �
 | 14 | CH01 | Output | - | Primary channel — relay *(default)* / servo. Special Mode applies here only |
 | 15 | CH02 | Output | - | Relay / servo / ambient light |
 | 16 | CH03 | Output | - | Relay / servo / ambient light |
-| 5 | CH04 | Output / Input / analog | Pull-up (sensor) | Relay / servo / **sensor** / ambient light — 🔋 **while off, this pin measures the battery** |
+| 5 | CH04 | Output / Input / analog | Pull-up (sensor) | Relay / servo / **sensor** / ambient light — 🔋 **or battery measurement (selectable)** |
 | 6 | CH05 | Output *or* Input | Pull-up (sensor) | Relay / servo / **sensor** / ambient light |
 | 7 | CH06 | Output *or* Input | Pull-up (sensor) | Relay / servo / **sensor** / ambient light |
 | **LED Button** |
@@ -94,7 +94,7 @@ Six freely configurable channels. Each channel's function is set independently i
 |---------|------|----------------------|
 | CH01 | 14 | Relay *(default)* · Servo 180° · Servo 360° — primary / Special-Mode channel |
 | CH02–CH03 | 15, 16 | Off · Relay · Servo 180°/360° · Ambient Light |
-| CH04 | 5 | Off · Relay · Servo 180°/360° · **Sensor** (stop / blockage / level) · Ambient Light — 🔋 but **while off, this pin measures the [battery](#battery-gauge)** |
+| CH04 | 5 | Off · Relay · Servo 180°/360° · **Sensor** (stop / blockage / level) · Ambient Light · 🔋 **[Battery measurement](#battery-gauge)** (shown as *Off — GPIO 5 measures the battery*) |
 | CH05 | 6 | Off · Relay · Servo 180°/360° · **Sensor** (stop / blockage / level) · Ambient Light |
 | CH06 | 7 | Off · Relay · Servo 180°/360° · **Sensor** (stop / blockage / level) · Ambient Light |
 
@@ -150,10 +150,11 @@ The charge level (0–100 %) is shown in the **[Mini-PoS entry screen](#mini-pos
 
 | GPIO 5 used as | Consequence |
 |----------------|-------------|
-| **Battery ADC** (CH04 = `off`, the default) | Battery charge level is measured and displayed. |
+| **Battery ADC** (CH04 = `battery`: *Off — GPIO 5 measures the battery* 🔋) | Battery charge level is measured and displayed. |
 | **Flex channel CH04** (relay / servo / sensor / ambient) | The channel works as configured; the battery display disappears, because a driven output overrides the high-impedance divider. |
+| **Unused** (CH04 = `off`, the default) | Nothing is measured, displayed or logged. |
 
-No configuration switch is needed — the firmware derives this from the CH04 mode.
+The gauge is selected in the web installer through the CH04 setting (also shown in the Mini-PoS settings). Devices with a battery that still have CH04 = `off` need to be switched to `battery` once.
 
 ### Calibration
 
@@ -214,7 +215,7 @@ Turns the ZapBox into a small point-of-sale terminal: instead of a fixed QR code
 
 - Numpad with decimal point (the `.` key is disabled when *Decimal separator: NO* is configured)
 - Amounts up to 7 characters (`xxxx.xx` or `xxxxxxx`)
-- 🔋 **Battery percentage** top-right (only when a battery is connected and CH04 is off)
+- 🔋 **Battery percentage** top-right (only when a battery is connected and CH04 is set to [measure the battery](#battery-gauge))
 - **INVOICE** — request the invoice for the entered amount
 - **LAST PAY** — recalls the amount of the last settled payment; shown orange/locked for 5 seconds, then stays in the field and can be confirmed or edited
 - **CANCEL** (bottom-right on the QR screen) — aborts the pending invoice; a touch anywhere else does nothing
