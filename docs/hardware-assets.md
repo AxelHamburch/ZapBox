@@ -32,6 +32,7 @@ Complete wiring diagrams — start here when building a ZapBox.
 | **Touch 3.5" — FOUR** | [E-Layout-ZapBox-Touch3.5-FOUR.webp](../assets/electric/E-Layout-ZapBox-Touch3.5-FOUR.webp) |
 | **Touch 3.5" — SIX+** | [E-Layout-ZapBox-Touch3.5-SIX+.webp](../assets/electric/E-Layout-ZapBox-Touch3.5-SIX+.webp) |
 | **Touch 3.5" — UNI** | [E-Layout-ZapBox-Touch3.5-UNI.webp](../assets/electric/E-Layout-ZapBox-Touch3.5-UNI.webp) |
+| **Touch 3.5" — Pinball** | [E-Layout-ZapBox-Touch3.5-Pinball.webp](../assets/electric/E-Layout-ZapBox-Touch3.5-Pinball.webp) |
 | **Headless** | [E-Layout-ZapBox-Headless.png](../assets/electric/E-Layout-ZapBox-Headless.png) |
 | **Headless (S)imple** | [E-Layout-ZapBox-Headless-S.webp](../assets/electric/E-Layout-ZapBox-Headless-S.webp) |
 | **Headless Servo** | [E-Layout-ZapBox-Headless-Servo.png](../assets/electric/E-Layout-ZapBox-Headless-Servo.png) |
@@ -78,6 +79,7 @@ Complete wiring diagrams — start here when building a ZapBox.
 | e970885 | Touch3.5-UNI | ZapBox Touch 3.5 with 5 channels |
 | e973091 | ExternalRelay | External power relay with 1 channels |
 | e974117 | ExternalRelay | External power and standard relay with 1 channels |
+| e977922 | Touch3.5-Pinball | Pinball version - 1 and 2 Euro |
 
 → All versions: [assets/electric/](https://github.com/AxelHamburch/ZapBox/tree/main/assets/electric)
 
@@ -125,6 +127,7 @@ Designed in **FreeCAD**, exported as `.3mf` for printing.
 | b972640 | ExternalRelay | External power relay, including cable glands |
 | b972802 | NodeShelf | A simple shelf for a lightning node |
 | b974003 | ExternalRelay | External standard relay (1 CH), including cable glands |
+| b977931 | Pinball | Pinball version - 1 and 2 Euro |
 
 → All versions: [assets/housing/](https://github.com/AxelHamburch/ZapBox/tree/main/assets/housing)
 
