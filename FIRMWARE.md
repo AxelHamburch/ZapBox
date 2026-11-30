@@ -397,6 +397,35 @@ installer/firmware/
 
 ## Release History
 
+### v978190 / v978190t — 2026-11-30
+
+```markdown
+## 🎯 Release v978190 / v978190t — One Orange & Selectable Battery Gauge
+
+> ⚠️ **Touch 3.5" with a battery:** the battery gauge is now off by default. Open the Web Installer, set **CH04** to **Off — GPIO 5 measures the battery 🔋** and write the config once.
+
+### 🟠 Color themes (Standard + Touch 3.5")
+- **One orange for every orange theme:** a stronger, slightly reddish orange (`#FF7700`), identical on both displays. Before, there were up to three different shades (BTC ORANGE `#FF9A00`, ORANGE `#FFA600` on Touch 3.5", `#FFB600` on T-Display-S3).
+- Themes formerly named **BTC ORANGE** are now simply **ORANGE**. **BLACK & BTC ORANGE** was identical to **BLACK & ORANGE** and has been removed from the list.
+- Existing configs keep working, no re-flash of settings needed.
+- Touch 3.5" Mini-PoS: on orange backgrounds the locked **LAST PAY** amount uses the normal text color, so it stays readable.
+
+### 🔋 Battery gauge (Touch 3.5")
+- **CH04** now offers two "off" options: **Off (default)** and **Off — GPIO 5 measures the battery 🔋**. Without the battery option nothing is measured or displayed, so devices without a battery no longer show a charge level read from the open pin.
+- Battery readings appear in the serial log every 30 s instead of every 10 s (sampling is unchanged).
+
+### 🌐 Web Installer (Standard + Touch 3.5")
+- Color themes are sorted alphabetically, **BLACK & WHITE (default)** first.
+- Touch 3.5": the CH04 field is also shown in **Mini-PoS** mode; the battery note only appears when the battery option is selected.
+
+### 🛠️ Technical Details
+- Updated to Bitcoin block height 978190
+- New config value `ch04Mode: "battery"` (firmware before v978190t treats it as "battery gauge off")
+- Requires **zapbox_extension v2.7.1+** (unchanged)
+- Headless not rebuilt (no functional changes, previous release: v977386h)
+- ESP32-C3-21-1 not rebuilt — release on request only
+```
+
 ### v977386 / v977386h / v977386t / v977386c — 2026-11-24
 
 ```markdown
