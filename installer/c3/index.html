@@ -121,7 +121,8 @@
                 <div style="flex: 2;">
                     <label for="socket">Device settings string</label>
                     <input type="text" name="socket" id="socket" placeholder="ws://demo.lnbits.com/ap..." autocomplete="off">
-                    <p style="margin: -13px 0 0 0; font-size: 11px; color: #888; font-style: italic;">How do I get the device string? Use the ZapBox extension → <a href="#" id="help-device-string-link" style="color: #888; text-decoration: underline;">Help</a></p>
+                    <p style="margin: -13px 0 0 0; font-size: 11px; color: #888; font-style: italic;">How do I get the device string? Use the ZapBox extension (recommended) or the Bitcoin Switch extension → <a href="#" id="help-device-string-link" style="color: #888; text-decoration: underline;">Help</a></p>
+                    <p style="margin: 4px 0 0 0; font-size: 11px; color: #888; font-style: italic;">⚠️ Bitcoin Switch (device string without <code>?token=</code>): paid relay triggers only, no NFC Bolt Card, Identity Login or Mini-PoS. Anyone who knows the device ID can switch the relay without paying – use it only where that does no harm.</p>
                     <p style="margin: 2px 0 0 0; font-size: 11px; color: #888; font-style: italic;">ZapBox extension v2.7.0+: the string ends with a secret device token (?token=…). Copy it completely and keep it private.</p>
                 </div>
                 <div style="flex: 1;">
@@ -173,7 +174,7 @@
                 <tr><td style="padding: 2px 12px 2px 0;"><strong>IO6</strong></td><td>Flex channel 1 — configurable as relay, servo, or sensor (see below)</td></tr>
                 <tr><td style="padding: 2px 12px 2px 0;"><strong>IO7</strong></td><td>Flex channel 2 — configurable as relay, servo, or sensor (see below)</td></tr>
             </table>
-            <p style="margin-top: 10px; color: #888; font-style: italic; font-size: 13px;">Configure the main payment pin in your LNbits ZapBox extension (zapbox_extension) — use GPIO 4 for the primary relay. IO6 and IO7 always trigger together with IO4.</p>
+            <p style="margin-top: 10px; color: #888; font-style: italic; font-size: 13px;">Configure the main payment pin in your LNbits ZapBox extension (or Bitcoin Switch extension) — use GPIO 4 for the primary relay. IO6 and IO7 always trigger together with IO4.</p>
 
             <hr style="margin: 30px 0 20px 0; border: none; border-top: 1px solid #888;">
 
@@ -335,7 +336,7 @@
 
             <!-- NFC-Module Section -->
             <h3 style="margin: 0 0 10px 0;">NFC-Module</h3>
-            <p style="margin-top: 5px; color: #888;"><i>The NFC Bolt Card functionality requires the LNbits extension "<a href="https://github.com/AxelHamburch/zapbox_extension" target="_blank" rel="noopener noreferrer">zapbox_extension</a>".</i></p>
+            <p style="margin-top: 5px; color: #888;"><i>The NFC Bolt Card functionality requires the LNbits extension "<a href="https://github.com/AxelHamburch/zapbox_extension" target="_blank" rel="noopener noreferrer">zapbox_extension</a>". With the Bitcoin Switch extension (device string without token), a Bolt Card tap shows "NFC not supported".</i></p>
             <p style="margin-top: 10px; color: #888;"><i>Repositories from where the extensions can be downloaded:<br><a href="https://installer.zapbox.space/extensions.json" target="_blank" rel="noopener noreferrer">https://installer.zapbox.space/extensions.json</a></i></p>
             <div style="display: flex; flex-direction: row; gap: 16px; justify-content: center; align-items: flex-start; margin-top: 16px;">
                 <a href="../assets/NFC-Module-PN532.webp" target="_blank">
@@ -415,9 +416,17 @@
 
         <p>If a wallet scanning the QR code shows an error message, here's what it means:</p>
 
-        <p><strong>"ZapBox ... is disabled"</strong> → The ZapBox was actively disabled in LNbits</p>
+        <p><strong>"ZapBox ... is disabled"</strong> / <strong>"bitcoinswitch ... is disabled"</strong> → The ZapBox was actively disabled in LNbits</p>
 
-        <p><strong>"No active ZapBox connections"</strong> → The handshake between the wallet and ZapBox failed. → Wait or restart the ZapBox to re-establish the connection.</p>
+        <p><strong>"No active ZapBox connections"</strong> / <strong>"No active bitcoinswitch connections"</strong> → The handshake between the wallet and ZapBox failed. → Wait or restart the ZapBox to re-establish the connection.</p>
+
+        <h3>NFC not supported / Token missing</h3>
+
+        <p><strong>Bolt Card tap does nothing</strong> (serial log: <code>Bolt Card tap ignored – NFC payments need zapbox_extension</code>) → The device string has no token, so the ZapBox runs with the Bitcoin Switch extension. It has no NFC payments. Create the device in the <strong>ZapBox extension</strong> and copy its device string.</p>
+
+        <p><strong>Identity Login does nothing</strong> (serial log: <code>Authy needs zapbox_extension</code>) → Same reason. The ZapBox runs as a normal single-channel device until it gets a ZapBox device string.</p>
+
+        <p><strong>Error LED pattern, serial log <code>device string has no token (outdated)</code></strong> → The device string has no token, but the device ID exists in the ZapBox extension. It is a device string from before ZapBox extension v2.7.0. Copy the current device string from the ZapBox extension.</p>
 
         <h3>Other Errors</h3>
 

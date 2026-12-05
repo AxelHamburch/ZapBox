@@ -16,6 +16,7 @@ Ease of use, verifiability and reliability are paramount — all in one package.
 - [How it Works](#how-it-works)
 - [Which Variant Do I Need?](#which-variant-do-i-need)
 - [Feature Matrix](#feature-matrix)
+- [Which LNbits Extension?](#which-lnbits-extension)
 - [Quick Start](#quick-start)
 - [Documentation](#documentation)
 - [Development](#development)
@@ -93,10 +94,47 @@ Single-core RISC-V, the smallest footprint and the lowest power draw of all vari
 
 ---
 
+## Which LNbits Extension?
+
+The ZapBox works with two LNbits extensions. It picks the right one from the **device string** you paste into the Web Installer, nothing else to set:
+
+| Device string | Extension |
+|---|---|
+| `wss://<server>/api/v1/ws/<id>?token=<token>` | [ZapBox extension](https://github.com/AxelHamburch/zapbox_extension) (zapbox_extension) |
+| `wss://<server>/api/v1/ws/<id>` (no token) | [Bitcoin Switch extension](https://github.com/lnbits/bitcoinswitch_extension) (bitcoinswitch_extension) |
+
+The ZapBox extension is a fork of the Bitcoin Switch extension, extended for the ZapBox. Both can pay a switch, everything else is ZapBox-only:
+
+| | Bitcoin Switch | ZapBox |
+|---|:---:|:---:|
+| Pay by QR code (LNURL-pay), relay switches | ✅ | ✅ |
+| Multiple channels, fixed or variable price, sat or fiat | ✅ | ✅ |
+| Comment, optional password | ✅ | ✅ |
+| Phone tap on the NFC tag (opens the LNURL in the wallet) | ✅ | ✅ |
+| Threshold mode (payments into a wallet via its invoice key) | ✅ | ✅ |
+| Switch label and GPIO in the wallet's success message | — | ✅ |
+| **NFC Bolt Card payment** (tap the card, no phone needed) | — | ✅ |
+| Bolt Card PIN entry on the Touch 3.5" | — | ✅ |
+| **Identity🫆Login**: LNURL-auth and NFC Ring-Login, teach mode, optional PIN via TagID | — | ✅ |
+| **Mini-PoS**: enter any amount on the device | — | ✅ |
+| **Device token**: only your ZapBox can talk to the extension | — | ✅ |
+| **Signed relay triggers**: nobody else can switch the relay without paying | — | ✅ |
+| Persistent device channel (reliable on flaky routers) | — | ✅ |
+| Security hardening of the payment flow (v2.7.x) | — | ✅ |
+| Available in the standard LNbits extension list | ✅ | manifest URL |
+
+**What happens with Bitcoin Switch:** tapping a Bolt Card shows *"NFC not supported – use zapbox extension"*. If the device is configured for Identity🫆Login or Mini-PoS, it shows a one-time notice and runs as a normal single-channel ZapBox instead.
+
+> ⚠️ **Security note:** with the Bitcoin Switch extension, the relay can be switched without a payment by anyone who knows the device ID, and the device ID is part of the public QR code. The ZapBox cannot prevent this without a device token. Use Bitcoin Switch only where an unpaid trigger does no harm (fun, demos, lights). For anything that sells goods or grants access, use the ZapBox extension.
+
+**Old ZapBox device string:** a ZapBox device string from before extension v2.7.0 has no token, so the device would try Bitcoin Switch. If the device ID is found in the ZapBox extension instead, the ZapBox shows *"Token missing: update device string"*. Copy the new device string from the ZapBox extension.
+
+---
+
 ## Quick Start
 
 1. **Build the hardware** — follow the [electrical layout](docs/hardware-assets.md#electrical-layouts) for your variant
-2. **Set up LNbits** — you need a server with the [zapbox](https://github.com/AxelHamburch/zapbox_extension) extension, and a switch entry per channel
+2. **Set up LNbits** — you need a server with the [zapbox](https://github.com/AxelHamburch/zapbox_extension) extension (recommended) or the [bitcoinswitch](https://github.com/lnbits/bitcoinswitch_extension) extension, and a switch entry per channel — see [Which LNbits Extension?](#which-lnbits-extension)
 3. **Flash and configure** — open the Web Installer in Chrome or Edge, flash the firmware, then enter WiFi and LNbits settings over the same serial connection
 
 | Variant | Web Installer |
@@ -187,7 +225,8 @@ ZapBox/
 ## Compatibility
 
 - **LNbits**: v1.4.x or higher
-- **ZapBox Extension**: required — **v2.7.1 or higher** for firmware v976483 and newer (device token). The legacy Bitcoin Switch extension is no longer supported.
+- **ZapBox Extension**: recommended — **v2.7.1 or higher** for firmware v976483 and newer (device token); needs LNbits 1.7.0 or higher
+- **Bitcoin Switch Extension**: supported again from the next firmware release — paid relay triggers only, see [Which LNbits Extension?](#which-lnbits-extension)
 - **ESP32 classic**: a standard ESP32 works for the headless build — an **unsoldered 30-pin board** is recommended for the headless housing
 
 Software versioning follows the [Releases](https://github.com/AxelHamburch/ZapBox/releases). Housings (`b…`) and electrical layouts (`e…`) are versioned by Bitcoin block height — see [Hardware & Documents](docs/hardware-assets.md).

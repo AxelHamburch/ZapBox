@@ -588,4 +588,4 @@ On the headless variants, the same information is expressed through [LED blink p
 
 ### A common wallet error
 
-If a wallet scanning the QR code reports *"ZapBox … is disabled"*, the ZapBox was disabled in LNbits. *"No active ZapBox connections"* means the handshake between wallet and ZapBox failed — wait or restart the ZapBox.
+If a wallet scanning the QR code reports *"ZapBox … is disabled"* (or *"bitcoinswitch … is disabled"*), the ZapBox was disabled in LNbits. *"No active ZapBox connections"* (or *"No active bitcoinswitch connections"*) means the handshake between wallet and ZapBox failed — wait or restart the ZapBox.

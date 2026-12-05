@@ -190,6 +190,8 @@ The ZapBox Extension extends LNbits with IoT control functionalities:
 - **Event Tracking**: Logging of all switching operations
 - **Multi-Channel Support**: Management of multiple outputs per device
 
+The ZapBox also runs with the original **Bitcoin Switch Extension** (lnbits/bitcoinswitch_extension), of which the ZapBox Extension is a fork. The device string decides: with a device token it uses the ZapBox Extension, without one the Bitcoin Switch Extension. With Bitcoin Switch only paid relay triggers work; NFC Bolt Card payments, Identity Login, Mini-PoS, the device token and signed relay triggers need the ZapBox Extension. Without a device token, anyone who knows the device ID can trigger the relay without paying, so Bitcoin Switch suits only uses where that does no harm.
+
 ### 5.3 Device String
 
 Each ZapBox is identified by a unique "Device String" that:
