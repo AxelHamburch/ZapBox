@@ -123,7 +123,9 @@ void noteServerTriggerCounter(uint32_t ctr)
 
 static bool coreWsRequiresSignedTriggers()
 {
-    return deviceToken.length() > 0 &&
+    // bitcoinswitch_extension sends plain "<pin>-<duration>[-<comment>]"
+    // triggers and has no token to sign with.
+    return extensionConfig.isZapbox() && deviceToken.length() > 0 &&
            lightningConfig.thresholdKey.length() == 0;
 }
 
@@ -448,6 +450,7 @@ static void nfcWebSocketEvent(WStype_t type, uint8_t *payload, size_t length)
 bool nfcChannelPending()
 {
     if (nfcWsTokenRejected) return false; // will never connect – do not hold boot
+    if (!extensionConfig.isZapbox()) return false; // no device channel in bitcoinswitch
     if (!nfcConfig.boltcardActive) return false;
     if (deviceChannelActive) return false;
     return nfcWsFailedPhases == 0; // a failed connect phase means: stop waiting
@@ -463,7 +466,7 @@ void serviceNfcWebSocket()
         if (nfcWebSocket.isConnected()) nfcWebSocket.disconnect();
         return;
     }
-    if (!nfcConfig.boltcardActive ||
+    if (!extensionConfig.isZapbox() || !nfcConfig.boltcardActive ||
         deviceState.isInState(DeviceState::CONFIG_MODE) || WiFi.status() != WL_CONNECTED) {
         if (nfcWsHoldsTlsSlot) { nfcWsHoldsTlsSlot = false; netTlsGive(); }
         return;
@@ -561,6 +564,15 @@ void nfcLnurlwReceived(const String &lnurlw)
   return;
 #endif
 
+    // NFC payments exist only in zapbox_extension. Swallowing the tap would
+    // leave the user guessing, so the main loop shows "NFC not supported".
+    if (!extensionConfig.isZapbox())
+    {
+        LOG_WARN("NFC", "Bolt Card tap ignored – NFC payments need zapbox_extension (device runs with bitcoinswitch_extension)");
+        extensionConfig.nfcExtensionMismatch = true;
+        return;
+    }
+
     LOG_INFO("NFC", "LNURLW received from Bolt Card – sending WS event");
 
     // Mini-PoS: a Bolt Card can only pay a pending invoice. On the amount
@@ -636,7 +648,7 @@ void nfcLnurlwReceived(const String &lnurlw)
     // submits the invoice to the Bolt Card wallet, and the normal tasks.py
     // "paid" handler sends the relay trigger (pin-duration) via WebSocket.
     HTTPClient http;
-    String url = "https://" + lnbitsServer + "/" + EXTENSION_API_PATH
+    String url = "https://" + lnbitsServer + "/" + extensionConfig.apiPath()
                  + "/api/v1/nfc/" + deviceId + "?pin=" + String(activePin);
     // Mini-PoS: tell the extension to pay the pending invoice instead of
     // creating a new one from the switch configuration.
@@ -811,6 +823,7 @@ void nfcLnurlwReceived(const String &lnurlw)
  */
 void sendPinSubmit(const String &sessionId, const String &pin)
 {
+    if (!extensionConfig.isZapbox()) return; // PIN pad only exists with zapbox_extension
     LOG_INFO("PIN", "Submitting PIN to server");
 
     // Preferred transport: the persistent device channel (extension v2.6.2+).
@@ -836,7 +849,7 @@ void sendPinSubmit(const String &sessionId, const String &pin)
     WiFiClientSecure secureClient;         // bounded handshake — see nfcLnurlwReceived()
     secureClient.setInsecure();
     secureClient.setHandshakeTimeout(10);  // seconds
-    String url = "https://" + lnbitsServer + "/" + EXTENSION_API_PATH
+    String url = "https://" + lnbitsServer + "/" + extensionConfig.apiPath()
                  + "/api/v1/nfc/pin_submit?session_id=" + sessionId
                  + "&pin=" + pin;
     LOG_INFO("PIN", String("PIN submit URL: ") + url);
@@ -885,6 +898,7 @@ void sendPinSubmit(const String &sessionId, const String &pin)
  */
 bool submitTeachPin(const String &pin)
 {
+    if (!extensionConfig.isZapbox()) return false; // teach mode only exists with zapbox_extension
     LOG_INFO("Teach", "Submitting teach PIN to server");
     if (!netTlsTake("Teach", 10000)) {
         LOG_WARN("Teach", "TLS slot busy – teach PIN submit aborted");
@@ -897,7 +911,7 @@ bool submitTeachPin(const String &pin)
     WiFiClientSecure secureClient;         // bounded handshake — see nfcLnurlwReceived()
     secureClient.setInsecure();
     secureClient.setHandshakeTimeout(10);  // seconds
-    String url = "https://" + lnbitsServer + "/" + EXTENSION_API_PATH
+    String url = "https://" + lnbitsServer + "/" + extensionConfig.apiPath()
                  + "/api/v1/auth/teach/start?device_id=" + deviceId
                  + "&pin=" + pin;
     http.begin(secureClient, url);
@@ -960,6 +974,7 @@ bool submitTeachPin(const String &pin)
  */
 void stopTeachSession()
 {
+    if (!extensionConfig.isZapbox()) return;
     if (!netTlsTake("Teach", 5000)) {
         LOG_WARN("Teach", "TLS slot busy – teach stop skipped (server times out on its own)");
         return;
@@ -968,7 +983,7 @@ void stopTeachSession()
     WiFiClientSecure secureClient;         // bounded handshake — see nfcLnurlwReceived()
     secureClient.setInsecure();
     secureClient.setHandshakeTimeout(10);  // seconds
-    String url = "https://" + lnbitsServer + "/" + EXTENSION_API_PATH
+    String url = "https://" + lnbitsServer + "/" + extensionConfig.apiPath()
                  + "/api/v1/auth/teach/stop?device_id=" + deviceId;
     http.begin(secureClient, url);
     addDeviceTokenHeader(http);

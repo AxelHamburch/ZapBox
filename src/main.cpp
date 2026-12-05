@@ -168,6 +168,8 @@ static bool          nfcNoLuckScreenShown   = false;
 static unsigned long nfcNoLuckStart         = 0;
 static bool          nfcErrorDetailShown    = false;
 static unsigned long nfcErrorDetailStart    = 0;
+static bool          nfcNotSupportedShown   = false; // bitcoinswitch mode: Bolt Card tapped
+static unsigned long nfcNotSupportedStart   = 0;
 #endif
 
 WebSocketsClient webSocket;
@@ -300,10 +302,14 @@ void readFiles()
         }
       }
     }
+    // No token: bitcoinswitch_extension (it never hands one out). An old
+    // zapbox device string without token is caught in fetchSwitchLabels().
     if (deviceToken.length() == 0) {
-      LOG_WARN("Config", "Device string has no token - zapbox_extension v2.7.0+ will reject device calls. Copy the new device string from the extension.");
+      extensionConfig.mode = ExtensionMode::BITCOINSWITCH;
+      LOG_INFO("Config", "No device token - bitcoinswitch_extension mode (paid relay triggers only)");
     } else {
-      LOG_INFO("Config", "Device token: set (" + String(deviceToken.length()) + " chars)");
+      extensionConfig.mode = ExtensionMode::ZAPBOX;
+      LOG_INFO("Config", "Device token: set (" + String(deviceToken.length()) + " chars) - zapbox_extension mode");
     }
 
     // Parse WebSocket URL (works with both ws:// and wss://)
@@ -487,6 +493,18 @@ void readFiles()
     // Mini-PoS mode is transported via multiControl ("minipos"). The device
     // then behaves like single-channel, so normalize mode back to "off" and
     // set the dedicated flag instead.
+    // Mini-PoS and Authy need endpoints of the zapbox_extension. With
+    // bitcoinswitch the device falls back to single-channel and shows a notice.
+    if ((multiChannelConfig.mode == "minipos" || multiChannelConfig.mode == "authy") &&
+        !extensionConfig.isZapbox()) {
+      bool pos = (multiChannelConfig.mode == "minipos");
+      snprintf(extensionConfig.modeNotice, sizeof(extensionConfig.modeNotice),
+               "%s: needs zapbox extension", pos ? "Mini-PoS" : "Authy");
+      LOG_WARN("Config", String(pos ? "Mini-PoS" : "Authy") +
+                         " needs zapbox_extension - falling back to single-channel");
+      multiChannelConfig.mode = "off";
+    }
+
     if (multiChannelConfig.mode == "minipos") {
       miniPosConfig.enabled = true;
       multiChannelConfig.mode = "off";
@@ -2947,7 +2965,7 @@ void loop()
                                 deviceState.isInState(DeviceState::READY) &&
                                 !extensionConfig.nfcPaymentPending && !nfcPendingScreenShown &&
                                 !nfcNoLuckScreenShown && !nfcErrorDetailShown &&
-                                !pinPadState.active;
+                                !nfcNotSupportedShown && !pinPadState.active;
         if (screenFree) {
           extensionConfig.deviceTokenRejected = false;
           nfcErrorDetailScreen("Token invalid: update device string");
@@ -2956,6 +2974,42 @@ void loop()
           LOG_WARN("NFC", "Device token rejected – showing notice");
         } else if (millis() - extensionConfig.deviceTokenRejectedAt > 120000UL) {
           extensionConfig.deviceTokenRejected = false; // screen stayed busy – give up quietly
+        }
+      }
+
+      // One-time notice from config/boot (bitcoinswitch mode: Authy/Mini-PoS
+      // not available, old zapbox device string without token). Same idle-screen
+      // rule as the token notice above.
+      if (extensionConfig.modeNotice[0] != '\0') {
+        if (extensionConfig.modeNoticeAt == 0) extensionConfig.modeNoticeAt = millis();
+        const bool screenFree = readyMessageShown && !onErrorScreen && currentErrorType == 0 &&
+                                deviceState.isInState(DeviceState::READY) &&
+                                !extensionConfig.nfcPaymentPending && !nfcPendingScreenShown &&
+                                !nfcNoLuckScreenShown && !nfcErrorDetailShown &&
+                                !nfcNotSupportedShown && !pinPadState.active;
+        if (screenFree) {
+          nfcErrorDetailScreen(extensionConfig.modeNotice);
+          LOG_WARN("Config", String("Showing notice: ") + extensionConfig.modeNotice);
+          extensionConfig.modeNotice[0] = '\0';
+          nfcErrorDetailShown = true; // dismissed by the existing 6 s handling below
+          nfcErrorDetailStart = millis();
+        } else if (millis() - extensionConfig.modeNoticeAt > 120000UL) {
+          extensionConfig.modeNotice[0] = '\0'; // screen stayed busy – give up quietly
+        }
+      }
+
+      // bitcoinswitch mode: Bolt Card tapped, NFC payments need zapbox_extension
+      if (extensionConfig.nfcExtensionMismatch) {
+        extensionConfig.nfcExtensionMismatch = false;
+        nfcNotSupportedScreen();
+        nfcNotSupportedShown = true;
+        nfcNotSupportedStart = millis();
+        LOG_WARN("NFC", "NFC not supported by bitcoinswitch_extension – showing notice for 5s");
+      } else if (nfcNotSupportedShown) {
+        if (millis() - nfcNotSupportedStart > 5000) {
+          nfcNotSupportedShown = false;
+          needsQRRedraw = true;
+          LOG_INFO("NFC", "NFC not supported screen dismissed – returning to QR screen");
         }
       }
 

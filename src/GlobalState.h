@@ -393,16 +393,30 @@ extern T35AmbientConfig t35AmbientConfig;
 // EXTENSION / API PATH CONFIGURATION
 // ============================================================================
 
-// URL path of the LNbits zapbox_extension (https://<server>/zapbox/api/v1/...).
-// The legacy bitcoinswitch_extension is no longer supported (device token, v2.7.0+).
-constexpr const char *EXTENSION_API_PATH = "zapbox";
+// Which LNbits extension the device talks to. Decided once from the device
+// string (main.cpp readFiles()):
+//   wss://<host>/api/v1/ws/<id>?token=<token>  -> ZAPBOX        (/zapbox/api/v1/...)
+//   wss://<host>/api/v1/ws/<id>                -> BITCOINSWITCH (/bitcoinswitch/api/v1/...)
+// zapbox_extension v2.7.0+ always hands out a token, bitcoinswitch never does.
+// With bitcoinswitch only paid relay triggers work: no NFC payment, PIN pad,
+// Ring-Login/teach, Authy, Mini-PoS, device channel or signed triggers.
+enum class ExtensionMode { ZAPBOX, BITCOINSWITCH };
 
 struct ExtensionConfig {
+  ExtensionMode mode = ExtensionMode::ZAPBOX;
+  bool isZapbox() const { return mode == ExtensionMode::ZAPBOX; }
+  const char *apiPath() const { return isZapbox() ? "zapbox" : "bitcoinswitch"; }
+  // One-time notice for the main loop (e.g. "Authy: needs zapbox extension").
+  // Set during config/boot, shown once the screen is free, then cleared.
+  char modeNotice[64] = "";
+  unsigned long modeNoticeAt = 0;
+
   // NFC state – written by the NFC task (Core 0), read by loop() (Core 1).
   // Must be volatile to prevent the compiler from caching stale values in registers.
   volatile bool nfcPaymentPending = false;           // True while waiting for LNURLW invoice settlement
   volatile unsigned long nfcPaymentPendingStart = 0; // Timestamp when NFC payment was initiated (for timeout)
   volatile bool nfcPaymentFailed = false;            // True when HTTP POST to server failed – triggers NO LUCK screen
+  volatile bool nfcExtensionMismatch = false;        // True when a Bolt Card was tapped in bitcoinswitch mode – main loop shows "NFC not supported"
   volatile bool deviceTokenRejected = false;         // True when the server rejected the device token (extension v2.7.0+) – main loop shows a notice once
   unsigned long deviceTokenRejectedAt = 0;           // Timestamp of the rejection (the notice is dropped if the screen stays busy)
   char nfcErrorDetail[128] = "";                     // Detail message from last NFC HTTP error (shown after NO LUCK screen)

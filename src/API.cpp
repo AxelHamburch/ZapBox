@@ -117,7 +117,7 @@ void fetchSwitchLabels()
   WiFiClientSecure secureClient;
   secureClient.setInsecure();           // same trust model as http.begin(url)
   secureClient.setHandshakeTimeout(10); // seconds
-  String url = "https://" + lnbitsServer + "/" + EXTENSION_API_PATH + "/api/v1/public/" + deviceId;
+  String url = "https://" + lnbitsServer + "/" + extensionConfig.apiPath() + "/api/v1/public/" + deviceId;
   Serial.println("[LABELS] Fetching switch configurations from: " + url);
   http.begin(secureClient, url);
   // With a valid token the extension (v2.7.0+) switches this ZapBox to signed
@@ -209,8 +209,26 @@ void fetchSwitchLabels()
     // HTTP 404 means the device was deleted on the server (or zapbox_extension is not installed)
     // This is a critical configuration error - invalidate WebSocket connection
     if (httpCode == 404) {
-      Serial.println("[LABELS] ERROR: Device not found (404) on /zapbox/ - is zapbox_extension installed?");
+      Serial.println(String("[LABELS] ERROR: Device not found (404) on /") + extensionConfig.apiPath() +
+                     "/ - is " + extensionConfig.apiPath() + "_extension installed?");
       Serial.println("[LABELS] The configured device ID does not exist on the server.");
+      // bitcoinswitch mode was chosen because the device string has no token.
+      // If the ID exists in zapbox_extension, it is an old zapbox device string
+      // (before v2.7.0): tell the user once instead of only blinking an error.
+      static bool zapboxProbed = false;
+      if (!extensionConfig.isZapbox() && !zapboxProbed) {
+        zapboxProbed = true;
+        http.end();
+        String probeUrl = "https://" + lnbitsServer + "/zapbox/api/v1/public/" + deviceId;
+        http.begin(secureClient, probeUrl);
+        http.setConnectTimeout(5000);
+        http.setTimeout(4000);
+        if (http.GET() == 200) {
+          Serial.println("[LABELS] Device ID found in zapbox_extension - device string has no token (outdated)");
+          snprintf(extensionConfig.modeNotice, sizeof(extensionConfig.modeNotice),
+                   "Token missing: update device string");
+        }
+      }
       Serial.println("[LABELS] Marking WebSocket as unconfirmed to trigger error LED pattern.");
       networkStatus.confirmed.websocket = false;
       labelsValidationAttempted = true; // Mark validation as completed (failed)
@@ -520,6 +538,7 @@ extern void updateLightningQR(const String& lnurlStr);
  */
 bool requestMiniPosInvoice(const String &amountStr)
 {
+  if (!extensionConfig.isZapbox()) { miniPosState.infoMsg = "Needs zapbox extension"; return false; }
   if (lnbitsServer.length() == 0 || deviceId.length() == 0) {
     miniPosState.infoMsg = "No server configured";
     return false;
@@ -530,7 +549,7 @@ bool requestMiniPosInvoice(const String &amountStr)
   }
 
   HTTPClient http;
-  String url = "https://" + lnbitsServer + "/" + EXTENSION_API_PATH
+  String url = "https://" + lnbitsServer + "/" + extensionConfig.apiPath()
                + "/api/v1/pos/invoice";
   LOG_INFO("MiniPoS", "Requesting invoice: " + amountStr + " " + miniPosConfig.currency);
   http.begin(url);
@@ -594,6 +613,7 @@ bool requestMiniPosInvoice(const String &amountStr)
  */
 bool fetchMiniPosLastPay(String &amountOut)
 {
+  if (!extensionConfig.isZapbox()) { amountOut = ""; return false; }
   amountOut = "";
   if (lnbitsServer.length() == 0 || deviceId.length() == 0 ||
       miniPosConfig.invoiceKey.length() == 0) {
@@ -601,7 +621,7 @@ bool fetchMiniPosLastPay(String &amountOut)
   }
 
   HTTPClient http;
-  String url = "https://" + lnbitsServer + "/" + EXTENSION_API_PATH
+  String url = "https://" + lnbitsServer + "/" + extensionConfig.apiPath()
                + "/api/v1/pos/invoice/last?device_id=" + deviceId;
   http.begin(url);
   addDeviceTokenHeader(http);
@@ -646,6 +666,7 @@ bool fetchMiniPosLastPay(String &amountOut)
  */
 bool requestAuthLnurl(String *actionOut, int *httpOut)
 {
+  if (!extensionConfig.isZapbox()) return false; // LNURL-auth needs zapbox_extension
   if (actionOut) *actionOut = "";
   if (httpOut) *httpOut = 0;
   if (lnbitsServer.length() == 0 || deviceId.length() == 0) {
@@ -654,7 +675,7 @@ bool requestAuthLnurl(String *actionOut, int *httpOut)
   }
 
   HTTPClient http;
-  String url = "https://" + lnbitsServer + "/" + EXTENSION_API_PATH
+  String url = "https://" + lnbitsServer + "/" + extensionConfig.apiPath()
              + "/api/v1/auth/" + deviceId
              + "?pin=" + String(authyConfig.authPin)
              + "&duration=" + String(authyConfig.authDuration);
@@ -701,12 +722,13 @@ bool requestAuthLnurl(String *actionOut, int *httpOut)
 bool requestNfcAuth(const String &externalId, const String &p, const String &c,
                     const String &pin, String *errorOut)
 {
+  if (!extensionConfig.isZapbox()) { if (errorOut) *errorOut = "Needs zapbox extension"; return false; }
   if (errorOut) *errorOut = "";
   if (lnbitsServer.length() == 0 || deviceId.length() == 0) {
     if (errorOut) *errorOut = "Not configured";
     return false;
   }
-  String url = "https://" + lnbitsServer + "/" + EXTENSION_API_PATH
+  String url = "https://" + lnbitsServer + "/" + extensionConfig.apiPath()
              + "/api/v1/nfc/auth/" + deviceId
              + "?external_id=" + externalId
              + "&p=" + p + "&c=" + c
@@ -751,8 +773,9 @@ bool requestNfcAuth(const String &externalId, const String &p, const String &c,
 // Ring-Login teach: enrol a card (server validates via tagid, stores in allowlist)
 bool requestNfcTeach(const String &externalId, const String &p, const String &c)
 {
+  if (!extensionConfig.isZapbox()) return false; // teach needs zapbox_extension
   if (lnbitsServer.length() == 0 || deviceId.length() == 0) return false;
-  String url = "https://" + lnbitsServer + "/" + EXTENSION_API_PATH
+  String url = "https://" + lnbitsServer + "/" + extensionConfig.apiPath()
              + "/api/v1/nfc/teach/" + deviceId
              + "?external_id=" + externalId
              + "&p=" + p + "&c=" + c;
