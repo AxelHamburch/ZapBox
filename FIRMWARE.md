@@ -397,6 +397,31 @@ installer/firmware/
 
 ## Release History
 
+### v978896 / v978896h / v978896t — 2026-12-05
+
+```markdown
+## 🎯 Release v978896 / v978896h / v978896t — Bitcoin Switch Extension Supported Again
+
+### 🔁 Two LNbits extensions (Standard + Headless + Touch 3.5")
+- The ZapBox picks the extension from the **device string**: with `?token=` it uses the **ZapBox extension** (unchanged), without a token the original **Bitcoin Switch extension** (`/bitcoinswitch/api/v1/...`).
+- **With Bitcoin Switch only paid relay triggers work:** QR code payments, multiple channels, variable price, phone tap on the NFC tag and threshold mode.
+- **ZapBox extension only:** NFC Bolt Card payments, PIN pad, Identity🫆Login (LNURL-auth, Ring-Login, teach), Mini-PoS, device token, signed relay triggers and the persistent device channel.
+- Bolt Card tapped with Bitcoin Switch: **"NFC not supported – use zapbox extension"** (Headless: serial log).
+- Identity Login or Mini-PoS configured with Bitcoin Switch: one-time notice, then the device runs as a normal single-channel ZapBox.
+- Old ZapBox device string without token (before extension v2.7.0): **"Token missing: update device string"**.
+
+> ⚠️ **Security:** with the Bitcoin Switch extension, anyone who knows the device ID (it is in the public QR code) can trigger the relay without paying. Use it only where that does no harm. For selling goods or granting access, use the ZapBox extension.
+
+### 🌐 Web Installer & docs
+- Device string hint and troubleshooting for both extensions, with security note.
+- README: new section **"Which LNbits Extension?"** with a feature comparison.
+
+### 🛠️ Technical Details
+- Updated to Bitcoin block height 978896
+- ZapBox extension: **v2.7.1+** (unchanged); Bitcoin Switch extension: any current version
+- ESP32-C3-21-1 not rebuilt — release on request only
+```
+
 ### v978190 / v978190t — 2026-11-30
 
 ```markdown
