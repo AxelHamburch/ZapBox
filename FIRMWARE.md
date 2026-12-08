@@ -397,25 +397,26 @@ installer/firmware/
 
 ## Release History
 
-### v979322t — 2026-12-08
+### v979322 / v979322h / v979322t — 2026-12-08
 
 ```markdown
-## 🎯 Release v979322t — Reliable Touch (Touch 3.5" only)
+## 🎯 Release v979322 / v979322h / v979322t — Stable Reconnect & Reliable Touch
 
-### 👆 Touch fixes
+### 🌐 Connection fix (Standard + Headless + Touch 3.5")
+- **No more endless connection-check loop:** if the WebSocket (or device channel) came up while an Internet/server check was still running in the background, the unused result kept the main loop re-entering the check on every pass. The serial log was flooded with `[INTERNET] Skipping check` and the device reacted sluggishly. Typically triggered by a WiFi failure at boot or a short connection drop. The result is now discarded.
+- The misleading `Device config invalid (404)` notice no longer appears while the label fetch is simply still running.
+
+### 👆 Touch fixes (Touch 3.5")
 - **One action per tap:** holding or lifting the finger no longer triggers extra screen changes (the touch controller keeps sending gesture codes while and after a touch; these no longer count as new taps).
 - **No lost taps:** short and quick taps are now always recognized, also right after a screen change.
 - **Whole screen reacts in portrait:** the lower third of the display (portrait `v`/`vi`) was ignored for navigation — fixed.
 - Much less serial log noise: one touch line per tap instead of dozens.
 
-### 🌐 Connection fix
-- **No more endless `[INTERNET] Skipping check` loop:** if the WebSocket (or device channel) came up while an Internet/server check was still running, the unused result kept the main loop re-entering the check on every pass — flooding the serial log and slowing down touch. The result is now discarded.
-- The misleading `Device config invalid (404)` notice no longer appears while the label fetch is simply still running.
-
 ### 🛠️ Technical Details
 - Updated to Bitcoin block height 979322
 - AXS15231B driver latches every finger-down (also from the button task's polls) and reports it once; the main loop reads one consistent touch sample per pass
-- Standard, Headless and ESP32-C3-21-1 not rebuilt — touch fix concerns the Touch 3.5" only
+- Standard (T-Display-S3): a held finger no longer repeats the navigation every 500 ms — one action per touch, as on the Touch 3.5"
+- ESP32-C3-21-1 not rebuilt — release on request only
 ```
 
 ### v978896 / v978896h / v978896t — 2026-12-05
