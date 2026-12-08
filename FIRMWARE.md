@@ -397,6 +397,23 @@ installer/firmware/
 
 ## Release History
 
+### v979322t — 2026-12-08
+
+```markdown
+## 🎯 Release v979322t — Reliable Touch (Touch 3.5" only)
+
+### 👆 Touch fixes
+- **One action per tap:** holding or lifting the finger no longer triggers extra screen changes (the touch controller keeps sending gesture codes while and after a touch; these no longer count as new taps).
+- **No lost taps:** short and quick taps are now always recognized, also right after a screen change.
+- **Whole screen reacts in portrait:** the lower third of the display (portrait `v`/`vi`) was ignored for navigation — fixed.
+- Much less serial log noise: one touch line per tap instead of dozens.
+
+### 🛠️ Technical Details
+- Updated to Bitcoin block height 979322
+- AXS15231B driver latches every finger-down (also from the button task's polls) and reports it once; the main loop reads one consistent touch sample per pass
+- Standard, Headless and ESP32-C3-21-1 not rebuilt — touch fix concerns the Touch 3.5" only
+```
+
 ### v978896 / v978896h / v978896t — 2026-12-05
 
 ```markdown
