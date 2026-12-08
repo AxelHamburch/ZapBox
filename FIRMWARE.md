@@ -408,6 +408,10 @@ installer/firmware/
 - **Whole screen reacts in portrait:** the lower third of the display (portrait `v`/`vi`) was ignored for navigation — fixed.
 - Much less serial log noise: one touch line per tap instead of dozens.
 
+### 🌐 Connection fix
+- **No more endless `[INTERNET] Skipping check` loop:** if the WebSocket (or device channel) came up while an Internet/server check was still running, the unused result kept the main loop re-entering the check on every pass — flooding the serial log and slowing down touch. The result is now discarded.
+- The misleading `Device config invalid (404)` notice no longer appears while the label fetch is simply still running.
+
 ### 🛠️ Technical Details
 - Updated to Bitcoin block height 979322
 - AXS15231B driver latches every finger-down (also from the button task's polls) and reports it once; the main loop reads one consistent touch sample per pass

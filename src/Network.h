@@ -30,6 +30,8 @@ bool internetCheckPoll(bool &ok);
 bool serverCheckPoll(bool &ok);
 bool internetCheckReady();   // result waiting to be collected
 bool serverCheckReady();
+void internetCheckDiscard();  // drop a finished result that is no longer needed
+void serverCheckDiscard();
 
 // Diagnostics: reset reason (brownout / watchdog / panic) and a one-line
 // snapshot of the link (RSSI, channel, IP, gateway, DNS, heap).

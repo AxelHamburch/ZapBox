@@ -1201,6 +1201,12 @@ bool serverCheckPoll(bool &ok)
 bool internetCheckReady() { return internetProbe.state == AsyncProbe::DONE; }
 bool serverCheckReady()   { return serverProbe.state   == AsyncProbe::DONE; }
 
+// Drop a finished result nobody needs any more (e.g. the WebSocket connected
+// while the probe ran). Otherwise *CheckReady() stays true and the loop gate
+// re-enters the check block on every pass.
+void internetCheckDiscard() { if (internetProbe.state == AsyncProbe::DONE) internetProbe.state = AsyncProbe::IDLE; }
+void serverCheckDiscard()   { if (serverProbe.state   == AsyncProbe::DONE) serverProbe.state   = AsyncProbe::IDLE; }
+
 // ─── WiFi connection management ──────────────────────────────────────────────
 // Only ONE connection attempt runs at a time. The old logic called disconnect() +
 // begin() every 5 s from two places, which aborted attempts that were still

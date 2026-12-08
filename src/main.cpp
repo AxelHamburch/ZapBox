@@ -4334,6 +4334,7 @@ void loop()
       if (WiFi.status() != WL_CONNECTED) {
         Serial.println("[INTERNET] Skipping Internet check - WiFi is down");
         lastInternetCheck = millis();
+        internetCheckDiscard();
       } else if (nfcConfig.nfcSessionActive) {
         // Defer: NFC is exchanging APDUs — HTTP activity on Core 0 disrupts I2C timing
         Serial.println("[INTERNET] Deferred - NFC session active");
@@ -4344,6 +4345,7 @@ void loop()
         // flag. No blocking HTTP check needed.
         Serial.println("[INTERNET] Skipping check - device channel active");
         lastInternetCheck = millis();
+        internetCheckDiscard();  // probe may have finished after the channel came up
         networkStatus.confirmed.internet = true;
       } else if (webSocket.isConnected() &&
                  ((networkStatus.lastServerPingTime > 0 && millis() - networkStatus.lastServerPingTime < 45000) ||
@@ -4356,6 +4358,7 @@ void loop()
                         : "WS just connected (" + String((millis() - networkStatus.wsConnectedTime) / 1000) + "s ago)";
         Serial.println("[INTERNET] Skipping check - WebSocket active (" + reason + ")");
         lastInternetCheck = millis();
+        internetCheckDiscard();  // probe may have finished after the WS connected
         networkStatus.confirmed.internet = true;
       } else if (WiFi.status() == WL_CONNECTED) {
         // The check runs in a background task (it blocks 10-25 s when the link is
@@ -4480,7 +4483,15 @@ void loop()
       bool wifiOk = (WiFi.status() == WL_CONNECTED);
       bool serverOk = true;
       bool websocketOk = webSocket.isConnected() || deviceChannelActive;
-      
+
+      // A server probe result is only collected in Step 2 below. If that step
+      // will not run (WiFi down, WS/device channel up, Internet error shown),
+      // drop the result — otherwise serverCheckReady() keeps re-entering this
+      // block on every loop pass.
+      if (!wifiOk || websocketOk || (onErrorScreen && currentErrorType == 2)) {
+        serverCheckDiscard();
+      }
+
       // Step 1: WiFi check (HIGHEST PRIORITY - check immediately)
       if (!wifiOk) {
         // WiFi down - highest priority, skip all other checks immediately
@@ -4723,10 +4734,14 @@ void loop()
         if (labels404NextRetry == 0) {
           // First time — schedule retry
           labels404NextRetry = now + retryInterval;
-          if (retryInterval < 60000) {
+          // Name the real cause: "not attempted" only means the fetch has not
+          // finished yet — it is no 404 (that is logged by fetchSwitchLabels()).
+          if (!labelsValidationAttempted) {
+            Serial.println("[AUTO-RECOVERY] Labels not loaded yet (fetch pending) - will retry in 2 minutes");
+          } else if (labelsLastErrorTransient) {
             Serial.println("[AUTO-RECOVERY] Label fetch failed (transient) - will retry in 15s");
           } else {
-            Serial.println("[AUTO-RECOVERY] Device config invalid (404) - will retry in 2 minutes");
+            Serial.println("[AUTO-RECOVERY] Device config invalid (404) - will retry in 15s");
           }
         } else if (now >= labels404NextRetry) {
           labels404RetryCount++;
