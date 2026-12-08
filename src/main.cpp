@@ -3409,11 +3409,21 @@ void loop()
       // Check for actual touch event
       // Note: Minimal debouncing for main area, button has its own 20ms debounce
 #ifdef ENABLE_DISPLAY
-      if (touch.available() && (millis() - lastTouchEvent > 10)) {
+      // Throttle first: available() consumes press/release events, so it must
+      // not be called when the result would be thrown away.
+      if ((millis() - lastTouchEvent > 10) && touch.available()) {
+#ifdef BOARD_JC3248W535C
+        // One consistent sample: available() decided press/release, and every
+        // further getter would re-read the sensor (Task1 polls it in parallel),
+        // so a short tap could flip to "released" before isPressed() is read.
+        uint8_t gesture; uint16_t x, y; bool isTouched;
+        touch.getSnapshot(gesture, x, y, isTouched);
+#else
         uint8_t gesture = touch.getGesture();
         uint16_t x = touch.getX();
         uint16_t y = touch.getY();
         bool isTouched = touch.isPressed();
+#endif
         // One log line per press (rising edge) so taps are visible for
         // diagnosing hit-detection issues.
         if (isTouched && !wasTouched) {

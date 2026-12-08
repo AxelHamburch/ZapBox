@@ -20,7 +20,9 @@ TouchAXS15231B::TouchAXS15231B(TwoWire &wire, int sda, int scl, int rst, int irq
   : _wire(&wire), _sda(sda), _scl(scl), _rst(rst), _irq(irq),
     _initialized(false), _x(0), _y(0), _points(0), _gesture(0),
     _lastReadMs(0), _lastTouchMs(0), _errCount(0),
-    _wasPressed(false), _releaseEdgePending(false) {}
+    _wasPressed(false), _releaseEdgePending(false),
+    _drvPressed(false), _pressPending(false), _pendX(0), _pendY(0), _pendGesture(0), _pendMs(0),
+    _snapX(0), _snapY(0), _snapGesture(0), _snapPressed(false) {}
 
 bool TouchAXS15231B::probe() {
   _wire->beginTransmission(AXS_ADDR);
@@ -118,6 +120,7 @@ bool TouchAXS15231B::readTouchData() {
       return true;   // keep last _x/_y/_points — still "pressed"
     }
     _points = 0;
+    _drvPressed = false;
     return false;
   }
   _points = numPts;
@@ -133,6 +136,7 @@ bool TouchAXS15231B::readTouchData() {
   if (tx >= PANEL_W || ty >= PANEL_H) {
     _gesture = 0;
     _points = 0;
+    _drvPressed = false;
     return false;
   }
 
@@ -157,6 +161,16 @@ bool TouchAXS15231B::readTouchData() {
     _x = ty;
     _y = 319 - tx;
   }
+
+  // Latch the finger-down (rising edge at driver level, whoever read it)
+  if (!_drvPressed) {
+    _drvPressed   = true;
+    _pressPending = true;
+    _pendX        = _x;
+    _pendY        = _y;
+    _pendGesture  = _gesture;
+    _pendMs       = now;
+  }
   return true;
 }
 
@@ -169,6 +183,8 @@ void TouchAXS15231B::attemptRecovery() {
   // Reset edge-detection state so a stale "press" doesn't survive a recovery
   _wasPressed = false;
   _releaseEdgePending = false;
+  _drvPressed = false;
+  _pressPending = false;
   _points = 0;
   // Probe again — if it still doesn't respond, leave _errCount where it is so
   // we keep trying every 50 calls (rather than spamming recovery every tick).
@@ -188,17 +204,72 @@ bool TouchAXS15231B::available() {
   // isPressed()=false (mirrors the CST816+IRQ behavior on T-Display-S3).
   if (_releaseEdgePending) {
     _releaseEdgePending = false;
+    setSnapshot(false);
     return true;
   }
 
   bool currentlyPressed = readTouchData();   // updates _points
-  if (_wasPressed && !currentlyPressed) {
-    // Release edge — return true once now so the consumer sees isPressed=false
-    _wasPressed = false;
+
+  // A latched tap that was already released and not picked up within 1 s is
+  // stale (main loop was blocked) — drop it instead of acting on it later.
+  if (_pressPending && !currentlyPressed && millis() - _pendMs > 1000) {
+    _pressPending = false;
+  }
+
+  if (_wasPressed) {
+    if (!currentlyPressed) {
+      // Release edge — return true once now so the consumer sees pressed=false
+      _wasPressed = false;
+      setSnapshot(false);
+      return true;
+    }
+    if (_pressPending) {
+      // The finger was lifted and put down again between two polls (seen
+      // only by another caller). Report the release now; the pending press
+      // is reported on the next poll.
+      _wasPressed = false;
+      setSnapshot(false);
+      return true;
+    }
+    setSnapshot(true);   // still held
     return true;
   }
-  _wasPressed = currentlyPressed;
-  return currentlyPressed;
+
+  if (_pressPending) {
+    // New press — possibly already released (short tap that fell between two
+    // polls). Report it once with the coordinates of the finger-down.
+    _pressPending = false;
+    _wasPressed   = true;
+    _snapX        = _pendX;
+    _snapY        = _pendY;
+    _snapGesture  = _pendGesture;
+    _snapPressed  = true;
+    if (!currentlyPressed) _releaseEdgePending = true;  // release on next poll
+    return true;
+  }
+  if (currentlyPressed) {
+    // Defensive: pressed without a latched edge (should not happen)
+    _wasPressed = true;
+    setSnapshot(true);
+    return true;
+  }
+
+  setSnapshot(false);
+  return false;
+}
+
+void TouchAXS15231B::setSnapshot(bool pressed) {
+  _snapX       = _x;
+  _snapY       = _y;
+  _snapGesture = _gesture;
+  _snapPressed = pressed;
+}
+
+void TouchAXS15231B::getSnapshot(uint8_t &gesture, uint16_t &x, uint16_t &y, bool &pressed) {
+  gesture = _snapGesture;
+  x       = _snapX;
+  y       = _snapY;
+  pressed = _snapPressed;
 }
 
 bool TouchAXS15231B::isPressed() {

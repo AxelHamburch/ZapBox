@@ -37,6 +37,11 @@ public:
   uint16_t getY();
   uint8_t  getTouchPoints();
 
+  // State exactly as the last available() call decided it — no new I²C read.
+  // Use these after available() so gesture/x/y/pressed come from one sample
+  // and cannot flip between calls (Task1 polls the same sensor in parallel).
+  void getSnapshot(uint8_t &gesture, uint16_t &x, uint16_t &y, bool &pressed);
+
 private:
   bool probe();
   // Reads + parses touch data, caching the result for a few ms so back-to-back
@@ -62,4 +67,20 @@ private:
   unsigned long _errCount;
   bool _wasPressed;          // edge-detection state for available()
   bool _releaseEdgePending;  // set true when a press→release transition is observed
+
+  // Press latch: readTouchData() is also called from Task1 (isPressed()), so a
+  // short tap can start and end between two available() polls of the main
+  // loop. The driver remembers every finger-down it sees until available()
+  // has reported it once.
+  bool     _drvPressed;      // finger down as seen by the last raw read (any caller)
+  bool     _pressPending;    // finger-down seen, not yet reported by available()
+  uint16_t _pendX, _pendY;
+  uint8_t  _pendGesture;
+  unsigned long _pendMs;     // millis() of the latched finger-down
+
+  // Snapshot returned by getSnapshot()
+  uint16_t _snapX, _snapY;
+  uint8_t  _snapGesture;
+  bool     _snapPressed;
+  void setSnapshot(bool pressed);
 };
