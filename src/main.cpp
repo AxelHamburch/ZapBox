@@ -3419,6 +3419,10 @@ void loop()
         if (isTouched && !wasTouched) {
           LOG_INFO("Touch", String("tap x=") + String(x) + " y=" + String(y) +
                             " g=" + String(gesture));
+          // A new finger-down always starts a new touch session. This also
+          // recovers if a release edge was consumed by a path that skips the
+          // reset at the end of this block (error screen, mode screens).
+          gestureHandledThisTouch = false;
         }
 
         // First touch after screensaver wake must only wake — not trigger any action.
@@ -3457,6 +3461,9 @@ void loop()
           // from AXS15231B don't keep the screensaver timer from expiring.
           if (isTouched && !wasTouched) activityTracking.lastActivityTime = millis();
           lastTouchEvent = millis();
+          // Keep edge state in sync: a release here must not leave wasTouched
+          // stuck true, or the next tap on the main area is no rising edge.
+          wasTouched = isTouched;
           // Skip the rest of touch processing - button handler in Task1 will handle this
           goto skip_product_touch_processing;
         }
@@ -3814,8 +3821,14 @@ void loop()
         }
         #endif // BOARD_JC3248W535C
 
-        // Log any detected gesture (except LONG_PRESS which spams continuously)
-        if (gesture != GESTURE_NONE && gesture != GESTURE_LONG_PRESS) {
+        // Log any detected gesture (except LONG_PRESS which spams continuously).
+        // The AXS15231B repeats its gesture byte (0xFF, 0xDC, ...) on every poll
+        // while the finger is down, so log only a new touch or a gesture change.
+        static uint8_t lastLoggedGesture = GESTURE_NONE;
+        if (isTouched && !wasTouched) lastLoggedGesture = GESTURE_NONE;
+        if (gesture != GESTURE_NONE && gesture != GESTURE_LONG_PRESS &&
+            gesture != lastLoggedGesture) {
+          lastLoggedGesture = gesture;
           Serial.printf("[TOUCH] Detected - Gesture: 0x%02X, X: %d, Y: %d", gesture, x, y);
           
           // Show gesture name
@@ -3853,19 +3866,9 @@ void loop()
             (multiChannelConfig.mode == "off" && multiChannelConfig.btcTickerMode != "off" && !multiChannelConfig.btcTickerActive)) {
           bool navigateBack = false;
           String actionName = "";
-          
-          // IMPORTANT: Check if touch is in button area - if yes, IGNORE for product navigation
-          // Let handleTouchButton() (running in Task1) handle it instead
-          // Physical button is ALWAYS at Y > 305 (hardware coordinates don't rotate!)
-          bool inButtonArea = (y > 305);
-          
-          if (inButtonArea) {
-            // Touch is in button area - ignore for product navigation
-            // handleTouchButton() will process it
-            wasTouched = isTouched;
-            continue; // Skip product navigation logic
-          }
-          
+
+          // Button area is already filtered above (orientation-aware inButtonArea).
+
           // Check for swipe gestures (any direction)
           // Renamed for horizontal displayConfig.orientation with button on right:
           // Physical UP (away from button) = SWIPE_DOWN → renamed to LEFT
@@ -3896,27 +3899,25 @@ void loop()
             actionName = "TOUCH";
             navigateBack = true;
           }
-          // Also accept quick touch without gesture (GESTURE_NONE rising edge)
-          // or AXS15231B 0xFF "new-touch" marker (fired on every touch DOWN on JC3248W535C).
-          // 500 ms timeout in the action block prevents rapid re-triggering.
-          else if ((gesture == GESTURE_NONE && isTouched && !wasTouched) || gesture == 0xFF) {
+          // Quick touch: any new finger-down (rising edge). The AXS15231B reports
+          // 0xFF/0xDC continuously while the finger is held, so the gesture byte
+          // alone must never count as a new touch.
+          else if (!wasTouched) {
             Serial.printf("[TOUCH] QUICK TOUCH at X=%d, Y=%d\n", x, y);
             actionName = "QUICK TOUCH";
             navigateBack = true;
           }
           
           if (navigateBack) {
-            // Hybrid approach: Session-based + timeout fallback (same as product navigation)
-            // - Prevents continuous triggering when holding finger (session control)
-            // - Allows fast consecutive swipes with finger-lift between (timeout reset)
+            // One action per touch: a held finger never re-triggers. The next
+            // action needs a finger lift (gestureHandledThisTouch is reset on the
+            // next rising edge). The short minimum gap guards against a single
+            // press being split into two by a sensor dropout.
             unsigned long now = millis();
-            bool timeoutExpired = (now - lastNavigationTime >= 500); // 500ms timeout for new swipe
-            
-            if (!gestureHandledThisTouch || timeoutExpired) {
+            bool gapOk = (now - lastNavigationTime >= 150);
+
+            if (!gestureHandledThisTouch && gapOk) {
               Serial.printf("[TOUCH] >>> %s - ", actionName.c_str());
-              if (timeoutExpired && gestureHandledThisTouch) {
-                Serial.printf("(timeout reset after %lu ms) - ", now - lastNavigationTime);
-              }
               gestureHandledThisTouch = true; // Mark gesture as handled
               lastNavigationTime = now; // Update navigation timestamp
             } else {
@@ -4004,17 +4005,9 @@ void loop()
         else if (multiChannelConfig.mode != "off" && lightningConfig.thresholdKey.length() == 0 && !deviceState.isInState(DeviceState::PRODUCT_SELECTION)) {
           bool navigate = false;
           String actionName = "";
-          
-          // IMPORTANT: Check if touch is in button area - if yes, IGNORE for product navigation
-          // Physical button is ALWAYS at Y > 305 (hardware coordinates don't rotate!)
-          bool inButtonArea = (y > 305);
-          
-          if (inButtonArea) {
-            // Touch is in button area - ignore for product navigation
-            wasTouched = isTouched;
-            continue; // Skip product navigation logic
-          }
-          
+
+          // Button area is already filtered above (orientation-aware inButtonArea).
+
           // Respond to deliberate gestures
           if (!isTouched) {
             // latched gesture without a finger: ignore
@@ -4026,32 +4019,23 @@ void loop()
             navigate = true;
             actionName = "SINGLE CLICK";
           }
-          // Also accept quick touch: GESTURE_NONE rising edge OR AXS15231B 0xFF new-touch marker.
-          // AXS15231B fires 0xFF on every touch DOWN regardless of wasTouched state;
-          // the 500 ms timeout in the navigate block prevents rapid re-triggering.
-          else if ((gesture == GESTURE_NONE && isTouched && !wasTouched) || gesture == 0xFF) {
+          // Quick touch: any new finger-down (rising edge). The gesture byte
+          // (0xFF/0xDC) repeats while the finger is held and is not a new touch.
+          else if (!wasTouched) {
             navigate = true;
             actionName = "QUICK TOUCH";
           }
           
           if (navigate) {
-            // Hybrid approach: Session-based + timeout fallback
-            // - Prevents continuous triggering when holding finger (session control)
-            // - Allows fast consecutive swipes with finger-lift between (timeout reset)
+            // One action per touch (see the ticker branch above)
             unsigned long now = millis();
-            bool timeoutExpired = (now - lastNavigationTime >= 500); // 500ms timeout for new swipe
-            
-            if (!gestureHandledThisTouch || timeoutExpired) {
-              Serial.printf("[TOUCH] >>> %s on product screen - Navigate to next product", actionName.c_str());
-              if (timeoutExpired && gestureHandledThisTouch) {
-                Serial.printf(" (timeout reset after %lu ms)", now - lastNavigationTime);
-              }
-              Serial.println();
+            bool gapOk = (now - lastNavigationTime >= 150);
+
+            if (!gestureHandledThisTouch && gapOk) {
+              Serial.printf("[TOUCH] >>> %s on product screen - Navigate to next product\n", actionName.c_str());
               navigateToNextProduct();
               gestureHandledThisTouch = true; // Mark gesture as handled
               lastNavigationTime = now; // Update navigation timestamp
-            } else {
-              Serial.printf("[TOUCH] >>> %s IGNORED (only %lu ms since last navigation)\n", actionName.c_str(), now - lastNavigationTime);
             }
           }
         }
