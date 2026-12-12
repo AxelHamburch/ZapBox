@@ -1687,6 +1687,13 @@ void setup()
   Serial.setRxBufferSize(2048); // Increased for long JSON with LNURL
   Serial.begin(115200);
 
+  // Very first log lines: firmware version, so it is always visible at the top
+  // of any log (before config/NFC/WiFi output scrolls in).
+  Serial.println();
+  Serial.println("========================================");
+  Serial.println("   ZapBox Firmware " VERSION);
+  Serial.println("========================================");
+
   int timer = 0;
 
 #if PIN_POWER_ON >= 0
