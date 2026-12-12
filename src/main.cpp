@@ -262,6 +262,14 @@ void onNextButtonLongPress(); // Input.cpp: NEXT long-press handler (Config Mode
 
 //////////////////HELPERS///////////////////
 
+// Logs must never contain secrets: hide the value of "?token=..." in the device string.
+static String redactToken(const String &s)
+{
+  int q = s.indexOf("token=");
+  if (q < 0) return s;
+  return s.substring(0, q) + "token=***";
+}
+
 void readFiles()
 {
   File paramFile = FFat.open(PARAM_FILE, "r");
@@ -278,7 +286,7 @@ void readFiles()
     const JsonObject maRoot1 = doc[1];
     const char *maRoot1Char = maRoot1["value"];
     wifiConfig.wifiPassword = maRoot1Char;
-    LOG_DEBUG("Config", "WiFi pass: " + wifiConfig.wifiPassword);
+    LOG_DEBUG("Config", String("WiFi pass: ") + (wifiConfig.wifiPassword.length() > 0 ? "set (" + String(wifiConfig.wifiPassword.length()) + " chars)" : String("empty")));
 
     const JsonObject maRoot2 = doc[2];
     const char *maRoot2Char = maRoot2["value"];
@@ -314,10 +322,10 @@ void readFiles()
 
     // Parse WebSocket URL (works with both ws:// and wss://)
     int protocolIndex = wifiConfig.switchStr.indexOf("://");
-    LOG_DEBUG("Config", String("switchStr='") + wifiConfig.switchStr + String("', protocolIndex=") + String(protocolIndex));
+    LOG_DEBUG("Config", String("switchStr='") + redactToken(wifiConfig.switchStr) + String("', protocolIndex=") + String(protocolIndex));
     
     if (protocolIndex == -1) {
-      LOG_ERROR("Config", "Invalid switchStr: " + wifiConfig.switchStr);
+      LOG_ERROR("Config", "Invalid switchStr: " + redactToken(wifiConfig.switchStr));
       lnbitsServer = "";
       deviceId = "";
     } else {
@@ -325,7 +333,7 @@ void readFiles()
       LOG_DEBUG("Config", String("domainIndex=") + String(domainIndex));
       
       if (domainIndex == -1) {
-        LOG_ERROR("Config", "Invalid switchStr: " + wifiConfig.switchStr);
+        LOG_ERROR("Config", "Invalid switchStr: " + redactToken(wifiConfig.switchStr));
         lnbitsServer = "";
         deviceId = "";
       } else {
@@ -337,7 +345,7 @@ void readFiles()
       }
     }
 
-    LOG_INFO("Config", "Socket: " + wifiConfig.switchStr);
+    LOG_INFO("Config", "Socket: " + redactToken(wifiConfig.switchStr));
     LOG_INFO("Config", "LNbits server: " + lnbitsServer);
     LOG_INFO("Config", "Switch device ID: " + deviceId);
 
@@ -1281,7 +1289,7 @@ void readFiles()
     LOG_INFO("Config", "=== MODE CONFIGURATION ===");
     if (lightningConfig.thresholdKey.length() > 0) {
       LOG_INFO("Config", "THRESHOLD MODE");
-      LOG_INFO("Config", "Threshold Key: " + lightningConfig.thresholdKey);
+      LOG_INFO("Config", String("Threshold Key: ") + (lightningConfig.thresholdKey.length() > 0 ? "set (" + String(lightningConfig.thresholdKey.length()) + " chars)" : String("empty")));
       LOG_INFO("Config", "Threshold Amount: " + lightningConfig.thresholdAmount + " sats");
       LOG_INFO("Config", "GPIO Pin: " + lightningConfig.thresholdPin);
       LOG_INFO("Config", "Control Time: " + lightningConfig.thresholdTime + " ms");
