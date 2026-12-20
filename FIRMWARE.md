@@ -397,6 +397,33 @@ installer/firmware/
 
 ## Release History
 
+### v980937 / v980937h / v980937t — 2026-12-20
+
+```markdown
+## 🎯 Release v980937 / v980937h / v980937t — 180° Servo Standstill Option
+
+### ⚙️ 180° Servos (Standard + Headless + Touch 3.5")
+- **New installer option "180° Servo standstill option":** a reset can cut off a servo control pulse midway; the servo reads the shorter pulse as a smaller angle and moves briefly.
+  - **At standstill - hold position (default):** behaviour as before, the servo actively holds its position.
+  - **At standstill - no power to the servo:** the control signal is switched off about 1.5 s after the servo has been sent to its start position. This greatly reduces unwanted movement on a reset, but the position is then held only by the friction of the gearbox.
+- The option is shown when a 180° servo is selected. On the Touch 3.5" one setting applies to all 180° channels.
+- Serial log: `180° Servo (Pin 12) at standstill: signal off`.
+- 360° servos are unchanged.
+
+### 🐛 Bug Fix (Headless)
+- **Identity🫆Login with a servo now works:** the servo parameters were ignored in Identity mode, so the 180° / 360° servo never moved.
+- ⚠️ After the update, a 180° servo configured in Identity mode moves to its start position at every boot. Check the configured angles first.
+
+### 📝 Serial Log (Standard + Headless + Touch 3.5")
+- The firmware version is printed as the first boot log lines.
+- WiFi password, device token and threshold key are never logged.
+
+### 🛠️ Technical Details
+- Updated to Bitcoin block height 980937
+- New config key `servoStandstill` (`hold` / `release`, read by name, absent = hold)
+- ESP32-C3-21-1 not rebuilt — release on request only. Its installer page already shows the option, but it needs a newer C3 firmware to take effect.
+```
+
 ### v979322 / v979322h / v979322t — 2026-12-08
 
 ```markdown
