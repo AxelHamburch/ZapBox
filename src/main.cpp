@@ -816,7 +816,10 @@ void readFiles()
       // Classic headless (esp32dev): Index 17 = mode ("servo180"/"servo360").
       // Servo 1 params (Pin 12, 180° positional) at indices 24/25/26.
       // Servo 2 params (Pin 12, 360° continuous) at indices 27/28.
-      if (multiChannelConfig.mode == "servo180") {
+      // Identity mode: multiChannelConfig.mode is still "off" here and only becomes
+      // servo180/servo360 further down, so take the output type (index 53) directly.
+      const String servoMode = authyConfig.enabled ? readStr(53) : multiChannelConfig.mode;
+      if (servoMode == "servo180") {
         servoConfig.servo1Start    = readInt(24, 0, 180, 0);
         servoConfig.servo1End      = readInt(25, 0, 180, 0);
         servoConfig.servo1Duration = readInt(26, 0, 10000, 0);
@@ -825,7 +828,7 @@ void readFiles()
         LOG_INFO("Config", "=== HEADLESS SERVO CONFIGURATION ===");
         LOG_INFO("Config", String("180° Servo (Pin 12): Start=") + String(servoConfig.servo1Start) + " End=" + String(servoConfig.servo1End) + " Duration=" + String(servoConfig.servo1Duration) + "ms" + (servoConfig.servo1Active() ? " [ACTIVE]" : " [inactive]"));
         LOG_INFO("Config", "=====================================");
-      } else if (multiChannelConfig.mode == "servo360") {
+      } else if (servoMode == "servo360") {
         servoConfig.servo1Start    = 0;
         servoConfig.servo1End      = 0;
         servoConfig.servo1Duration = 0;
