@@ -277,6 +277,18 @@
                         <p style="margin: 0; font-size: 11px; color: #bbb; font-style: italic;">Please note that the 180° servo always returns to its starting position after completing the switch function.</p>
                     </div>
                 </div>
+                <div class="input-wrapper" style="margin-top: 15px;">
+                    <div>
+                        <label for="servoStandstill">180° Servo standstill option</label>
+                        <select name="servoStandstill" id="servoStandstill">
+                            <option value="hold" selected>At standstill - hold position (default)</option>
+                            <option value="release">At standstill - no power to the servo</option>
+                        </select>
+                    </div>
+                    <div style="display: flex; align-items: flex-start;">
+                        <p style="margin: 0; padding-left: 10px; font-size: 11px; color: #888; font-style: italic; border-left: 3px solid #888;"><strong>Hold position:</strong> The servo actively holds its position. If the ZapBox is reset or restarted, a control pulse may be cut off midway, which can make the servo move briefly and unexpectedly.<br><strong>No power to the servo:</strong> The control signal is switched off shortly after the servo has returned to its start position. This greatly reduces unwanted movement on a reset, but the position is then held only by the friction of the gearbox.</p>
+                    </div>
+                </div>
                 <p style="margin: 8px 0 0 0; font-size: 11px; color: #888; font-style: italic;">The servo become active when their values are non-zero. Special Mode (blink, pulse, etc.) works only for Relay function.</p>
             </div>
 
@@ -336,6 +348,18 @@
                         </div>
                         <div style="display: flex; align-items: center;">
                             <p style="margin: 0; font-size: 11px; color: #bbb; font-style: italic;">Please note that the 180° servo always returns to its starting position after completing the switch function.</p>
+                        </div>
+                    </div>
+                    <div class="input-wrapper" style="margin-top: 15px;">
+                        <div>
+                            <label for="auth_servoStandstill">180° Servo standstill option</label>
+                            <select name="auth_servoStandstill" id="auth_servoStandstill">
+                                <option value="hold" selected>At standstill - hold position (default)</option>
+                                <option value="release">At standstill - no power to the servo</option>
+                            </select>
+                        </div>
+                        <div style="display: flex; align-items: flex-start;">
+                            <p style="margin: 0; padding-left: 10px; font-size: 11px; color: #888; font-style: italic; border-left: 3px solid #888;"><strong>Hold position:</strong> The servo actively holds its position. If the ZapBox is reset or restarted, a control pulse may be cut off midway, which can make the servo move briefly and unexpectedly.<br><strong>No power to the servo:</strong> The control signal is switched off shortly after the servo has returned to its start position. This greatly reduces unwanted movement on a reset, but the position is then held only by the friction of the gearbox.</p>
                         </div>
                     </div>
                 </div>
@@ -970,7 +994,9 @@
             { "name": "authTeachPin",  "value": ""      },
             { "name": "authGpioMode",  "value": "relay" },
             // protectionCircuit: "yes" = hard cap of 2 s on relay activations (read by name in firmware)
-            { "name": "protectionCircuit", "value": "no" }
+            { "name": "protectionCircuit", "value": "no" },
+            // servoStandstill: "release" = 180° servo signal off at standstill (read by name in firmware)
+            { "name": "servoStandstill", "value": "hold" }
         ]
 
         // Setup Web Serial using serial.js
@@ -1417,6 +1443,17 @@
                 // authTeachPin (52) intentionally not pre-filled (one-time PIN, cleared after write)
                 updateAuthGpioModeFields();
 
+                // 180° servo standstill option — by name; absent in older configs means hold
+                {
+                    const ssData = configData.find(c => c && c.name === "servoStandstill");
+                    const ssVal = (ssData && ssData.value === "release") ? "release" : "hold";
+                    let ss = config.find(c => c.name === "servoStandstill");
+                    if (!ss) { ss = { name: "servoStandstill", value: "hold" }; config.push(ss); }
+                    ss.value = ssVal;
+                    document.getElementById("servoStandstill").value = ssVal;
+                    document.getElementById("auth_servoStandstill").value = ssVal;
+                }
+
                 // Protection circuit — by name; absent in older configs means Off
                 {
                     const pcData = configData.find(c => c && c.name === "protectionCircuit");
@@ -1595,6 +1632,13 @@
             // authTeachPin (index 52): write value once; cleared on device after teach starts
             config[52].value = isIdentityMode ? (authTeachPin.value || "") : "";
             config[53].value = isIdentityMode ? (authGpioMode.value || "relay") : "";
+
+            // 180° servo standstill option — looked up by name
+            {
+                let ss = config.find(c => c.name === "servoStandstill");
+                if (!ss) { ss = { name: "servoStandstill", value: "hold" }; config.push(ss); }
+                ss.value = document.getElementById(isIdentityMode ? "auth_servoStandstill" : "servoStandstill").value || "hold";
+            }
 
             // Protection circuit (hard cap on relay activation time) — looked up by name
             {
@@ -1857,7 +1901,8 @@
                 sections += section('180&deg; Servo Configuration',
                     row('Start Angle (&deg;)', inputVal('servo1Start')) +
                     row('End Angle (&deg;)', inputVal('servo1End')) +
-                    row('Sweep Duration (ms)', inputVal('servo1Duration'))
+                    row('Sweep Duration (ms)', inputVal('servo1Duration')) +
+                    row('Standstill option', selText('servoStandstill'))
                 );
             } else if (zapboxModeVal === 'servo360') {
                 sections += section('360&deg; Servo Configuration',
@@ -1870,7 +1915,8 @@
                 if (authGpioModeVal === 'servo180') {
                     identityRows += row('Start Angle (&deg;)', inputVal('auth_servo1Start')) +
                                     row('End Angle (&deg;)', inputVal('auth_servo1End')) +
-                                    row('Sweep Duration (ms)', inputVal('auth_servo1Duration'));
+                                    row('Sweep Duration (ms)', inputVal('auth_servo1Duration')) +
+                                    row('Standstill option', selText('auth_servoStandstill'));
                 } else if (authGpioModeVal === 'servo360') {
                     identityRows += row('Speed (0&ndash;180)', inputVal('auth_servo2Speed')) +
                                     row('Spin Duration (ms)', inputVal('auth_servo2Duration'));

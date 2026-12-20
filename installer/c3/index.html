@@ -270,6 +270,20 @@
                 </div>
             </div>
 
+            <!-- 180° servo standstill option (visible when a flex channel is a 180° servo) -->
+            <div id="servo-standstill-sub" class="input-wrapper" style="display: none; background: #fffde7; padding: 16px; border-radius: 6px; margin-top: 8px;">
+                <div>
+                    <label for="servoStandstill">180° Servo standstill option</label>
+                    <select name="servoStandstill" id="servoStandstill">
+                        <option value="hold" selected>At standstill - hold position (default)</option>
+                        <option value="release">At standstill - no power to the servo</option>
+                    </select>
+                </div>
+                <div style="display: flex; align-items: flex-start;">
+                    <p style="margin: 0; padding-left: 10px; font-size: 11px; color: #888; font-style: italic; border-left: 3px solid #888;"><strong>Hold position:</strong> The servo actively holds its position. If the ZapBox is reset or restarted, a control pulse may be cut off midway, which can make the servo move briefly and unexpectedly.<br><strong>No power to the servo:</strong> The control signal is switched off shortly after the servo has returned to its start position. This greatly reduces unwanted movement on a reset, but the position is then held only by the friction of the gearbox.</p>
+                </div>
+            </div>
+
             <p style="margin-top: 20px; color: #888;"><i><strong>Operating modes explained:</strong></i></p>
             <table style="margin-top: 8px; color: #888; font-style: italic; font-size: 13px; border-collapse: collapse;">
                 <tr><td style="padding: 4px 12px 4px 0; vertical-align: top;"><strong>Relay function</strong></td><td>Switches an external relay together with IO4 on every payment activation.</td></tr>
@@ -540,6 +554,8 @@
             document.getElementById('gpio6-servo360-sub').style.display = gpio6Mode.value === 'servo360' ? 'block' : 'none';
             document.getElementById('gpio7-servo180-sub').style.display = gpio7Mode.value === 'servo180' ? 'block' : 'none';
             document.getElementById('gpio7-servo360-sub').style.display = gpio7Mode.value === 'servo360' ? 'block' : 'none';
+            const has180 = gpio6Mode.value === 'servo180' || gpio7Mode.value === 'servo180';
+            document.getElementById('servo-standstill-sub').style.display = has180 ? 'grid' : 'none';
         }
         gpio6Mode.addEventListener('change', updateFlexSubSections);
         gpio7Mode.addEventListener('change', updateFlexSubSections);
@@ -581,7 +597,8 @@
             { "name": "gpio7S180End",    "value": "0" },          // idx 32 — GPIO7 servo180 end angle
             { "name": "gpio7S180Dur",    "value": "0" },          // idx 33 — GPIO7 servo180 duration (ms)
             { "name": "gpio7S360Speed",  "value": "0" },          // idx 34 — GPIO7 servo360 speed (0-180)
-            { "name": "gpio7S360Dur",    "value": "0" }           // idx 35 — GPIO7 servo360 duration (ms)
+            { "name": "gpio7S360Dur",    "value": "0" },          // idx 35 — GPIO7 servo360 duration (ms)
+            { "name": "servoStandstill", "value": "hold" }        // idx 36 — 180° servo at standstill: hold / release (read by name)
         ];
 
         const serial = new Serial();
@@ -679,8 +696,10 @@
                 let potentialJson = serialBuffer.substring(configStart);
                 try {
                     let configData = JSON.parse(potentialJson);
+                    // Absent in older device configs = hold position
+                    config.find(c => c.name === 'servoStandstill').value = 'hold';
                     // Merge device values into installer config by name.
-                    // Preserves all 36 installer entries (including new flex
+                    // Preserves all installer entries (including new flex
                     // channel fields at indices 24–35 that older device configs
                     // don't have yet). Replacing config = configData would drop
                     // those entries and make setIdx(24, ...) silently do nothing.
@@ -726,6 +745,7 @@
             document.getElementById('gpio7S180Duration').value = getIdx(33) || '';
             document.getElementById('gpio7S360Speed').value    = getIdx(34) || '';
             document.getElementById('gpio7S360Duration').value = getIdx(35) || '';
+            document.getElementById('servoStandstill').value = getVal('servoStandstill') === 'release' ? 'release' : 'hold';
             updateFlexSubSections();
         }
 
@@ -756,6 +776,7 @@
             setIdx(33, document.getElementById('gpio7S180Duration').value || '0');
             setIdx(34, document.getElementById('gpio7S360Speed').value    || '0');
             setIdx(35, document.getElementById('gpio7S360Duration').value || '0');
+            set('servoStandstill', document.getElementById('servoStandstill').value || 'hold');
             // deepSleep / deepSleepTime: no wake source on C3 (no touch/button) — always off/30
         }
 
@@ -908,6 +929,9 @@
             } else if (gpio7Val === 'servo360') {
                 flexRows += row('GPIO 7 — Servo360 Speed',    inputVal('gpio7S360Speed'));
                 flexRows += row('GPIO 7 — Servo360 Duration', inputVal('gpio7S360Duration') + ' ms');
+            }
+            if (gpio6Val === 'servo180' || gpio7Val === 'servo180') {
+                flexRows += row('180° Servo standstill option', selText('servoStandstill'));
             }
             if (gpio6Val !== 'no' || gpio7Val !== 'no') sections += section('Flex Channels (GPIO 6 / 7)', flexRows);
 

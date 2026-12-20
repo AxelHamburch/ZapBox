@@ -131,6 +131,8 @@ Any channel set to **Servo 180°** or **Servo 360°** gets its own parameter box
 | **180°** (positional) | Start angle (°) · End angle (°) · Sweep duration (ms) | Sweeps Start→End on payment, holds for the action time, then returns to Start. `0 ms` = native (max) speed. |
 | **360°** (continuous) | Speed (0–180) · Spin duration (ms) | Spins at the set speed (`90` = stop, `<90` = CCW, `>90` = CW). `0 ms` = spins until the action time ends. |
 
+**180° Servo standstill option** — `hold position` *(default)* keeps the control signal active; a reset can cut off a pulse midway and make the servo move briefly. `no power to the servo` switches the signal off about 1.5 s after the servo has been sent to its start position, which greatly reduces this, but the position is then held only by gearbox friction. The setting applies to all 180° channels.
+
 ### Activation Options (One for All)
 
 - **Off** *(default)* — each channel is triggered separately by its own QR/payment.

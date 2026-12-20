@@ -526,6 +526,20 @@
                 </div>
             </div>
 
+            <!-- 180° servo standstill option — Multi-channel, visible when a channel is set to Servo 180° -->
+            <div id="servoStandstillDiv" class="input-wrapper" style="display: none; margin-top: 16px;">
+                <div>
+                    <label for="servoStandstill">180° Servo standstill option</label>
+                    <select name="servoStandstill" id="servoStandstill">
+                        <option value="hold" selected>At standstill - hold position (default)</option>
+                        <option value="release">At standstill - no power to the servo</option>
+                    </select>
+                </div>
+                <div style="display: flex; align-items: flex-start;">
+                    <p style="margin: 0; padding-left: 10px; font-size: 11px; color: #888; font-style: italic; border-left: 3px solid #888;"><strong>Hold position:</strong> The servo actively holds its position. If the ZapBox is reset or restarted, a control pulse may be cut off midway, which can make the servo move briefly and unexpectedly.<br><strong>No power to the servo:</strong> The control signal is switched off shortly after the servo has returned to its start position. This greatly reduces unwanted movement on a reset, but the position is then held only by the friction of the gearbox.</p>
+                </div>
+            </div>
+
             <!-- Section header for mode-select: MINI-POS -->
             <div id="msMiniPosHeader" style="display: none; margin: 28px 0 0 0; border-top: 1px solid #555; padding-top: 14px;">
                 <p style="margin: 0; font-size: 13px; font-weight: bold; color: #ccc; letter-spacing: 1px;">MINI-POS Settings</p>
@@ -1339,7 +1353,9 @@
             // protectionCircuit: "yes" = hard cap of 2 s on relay activations (read by name in firmware)
             { "name": "protectionCircuit", "value": "no" },  // 98
             // displayStdOutput: "no" = hide CH01 (GPIO14) when browsing products in Multi-channel mode (read by name in firmware)
-            { "name": "displayStdOutput", "value": "yes" }  // 99
+            { "name": "displayStdOutput", "value": "yes" },  // 99
+            // servoStandstill: "release" = 180° servo signal off at standstill (read by name in firmware)
+            { "name": "servoStandstill", "value": "hold" }  // 100
         ];
 
         // Setup Web Serial using serial.js
@@ -1606,6 +1622,12 @@
                     if (dsCfg) dsCfg.value = 'yes';
                 }
 
+                if (!configData.some(c => c && c.name === 'servoStandstill')) {
+                    document.getElementById('servoStandstill').value = 'hold';
+                    const ssCfg = config.find(c => c.name === 'servoStandstill');
+                    if (ssCfg) ssCfg.value = 'hold';
+                }
+
                 updateProtectionCircuitInfo();
                 updateMultiControlState();
                 updateIOExpanderFieldState();
@@ -1820,6 +1842,7 @@
                 "ch06Mode":         (document.getElementById('ch06Mode')         || {value: "off"}).value,
                 "t35ActivationMode":  (document.getElementById('t35ActivationMode')  || {value: "off"}).value,
                 "displayStdOutput":   (document.getElementById('displayStdOutput')   || {value: "yes"}).value,
+                "servoStandstill":    (document.getElementById('servoStandstill')    || {value: "hold"}).value,
                 "miniPosCurrency":    (document.getElementById('miniPosCurrency')    || {value: "EUR"}).value || "EUR",
                 "miniPosDecimal":     (document.getElementById('miniPosDecimal')     || {value: "yes"}).value,
                 "miniPosInvoiceKey":  (document.getElementById('miniPosInvoiceKey')  || {value: ""}).value,
@@ -1942,6 +1965,17 @@
             const batteryInfo = document.getElementById('ch04BatteryInfo');
             const ch04 = document.getElementById('ch04Mode');
             if (batteryInfo && ch04) batteryInfo.style.display = (ch04.value === 'battery') ? 'block' : 'none';
+            updateServoStandstillState();
+        }
+
+        // The standstill option applies to all 180° servos: show it in Multi-channel and
+        // mode-select as soon as at least one channel is set to Servo 180°.
+        function updateServoStandstillState() {
+            const mode = (document.getElementById('multiControl') || { value: 'off' }).value;
+            const has180 = ['ch01', 'ch02', 'ch03', 'ch04', 'ch05', 'ch06'].some((g) =>
+                (document.getElementById(g + 'Mode') || { value: 'off' }).value === 'servo180');
+            const div = document.getElementById('servoStandstillDiv');
+            if (div) div.style.display = (has180 && (mode === 'duo' || mode === 'modeselect')) ? 'grid' : 'none';
         }
 
         (function() {
@@ -2021,6 +2055,7 @@
             if (displayStd) displayStd.style.display = (mode === 'duo' || isMs) ? 'block' : 'none';
             // Numerical product selection: Multi-channel and mode-select (pre-config for the Multi-channel tile)
             if (numericSelect) numericSelect.style.display = (mode === 'duo' || isMs) ? 'block' : 'none';
+            updateServoStandstillState();
             updateNumericSelectState();
         }
 
@@ -2155,6 +2190,9 @@
                             row('&#8226; Spin duration (ms)', inputVal(g + 'Servo360Duration'));
                     }
                 });
+                if (chans.some((c) => (document.getElementById(c[1] + 'Mode') || { value: '' }).value === 'servo180')) {
+                    mcRows += row('180° Servo standstill option', selText('servoStandstill'));
+                }
                 mcRows += row('Activation Options', selText('t35ActivationMode'));
                 mcRows += row('Display standard output', selText('displayStdOutput'));
                 if (zbMode === 'duo') mcRows += row('Numerical Product Selection', selText('t35NumericSelect'));

@@ -107,6 +107,8 @@ Pin 12 can operate in one of three modes:
 
 Servo parameters (angle start/end, speed, duration) are configured in the Web Installer. When servo mode is active, Pin 12 is reserved for the servo and skipped in the relay channel list.
 
+**180° Servo standstill option** — `hold position` *(default)* keeps the control signal active; a reset can cut off a pulse midway and make the servo move briefly. `no power to the servo` switches the signal off about 1.5 s after the servo has been sent to its start position, which greatly reduces this, but the position is then held only by gearbox friction.
+
 ---
 
 ## Vending Sensors

@@ -675,6 +675,22 @@ void readFiles()
                               : String("off")));
     }
 
+    // 180° servo standstill option ("servoStandstill" = "hold" | "release"), looked up
+    // BY NAME like the protection circuit. Absent in older configs = hold.
+    {
+      servoConfig.releaseAtStandstill = false;
+      for (JsonObject entry : doc.as<JsonArray>()) {
+        const char *name = entry["name"];
+        if (name != nullptr && strcmp(name, "servoStandstill") == 0) {
+          const char *val = entry["value"];
+          servoConfig.releaseAtStandstill = (val != nullptr && strcmp(val, "release") == 0);
+          break;
+        }
+      }
+      LOG_INFO("Config", String("180° servo at standstill: ") +
+                         (servoConfig.releaseAtStandstill ? "no power (signal off)" : "hold position"));
+    }
+
     // Indices 18-20 removed (lnurl13, lnurl10, lnurl11 - now auto-generated)
 
     // Read servo configuration (new format: indices 24-36, only relevant when multiControl == "servo")

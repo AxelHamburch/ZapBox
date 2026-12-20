@@ -179,6 +179,9 @@ struct ServoConfig {
   // Pin 13 / Pin 10 configured as external relay (not servo) in servo mode
   bool pin13IsRelay = false;
   bool pin10IsRelay = false;
+  // 180° servos (all boards): false = keep holding the start position,
+  // true = switch the control signal off at standstill ("servoStandstill")
+  bool releaseAtStandstill = false;
   // Helper: channel is active if servo params are non-zero OR pin is in relay mode
   bool servo1Active() const { return servo1Start != 0 || servo1End != 0 || pin13IsRelay; }
   bool servo2Active() const { return (servo2Speed != 0 && servo2Speed != 90) || pin10IsRelay; }

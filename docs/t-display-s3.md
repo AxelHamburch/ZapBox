@@ -181,6 +181,8 @@ Controls up to two servo motors via Lightning payment. Each servo is paired with
 
 **Toggle mode (`Return = No`):** first trigger sweeps Start → End and stays there; the next trigger sweeps back. Ideal for latches, barriers or dispensers where the servo should hold its position.
 
+**180° Servo standstill option** — `hold position` *(default)* keeps the control signal active; a reset can cut off a pulse midway and make the servo move briefly. `no power to the servo` switches the signal off about 1.5 s after the servo has been sent to its start position, which greatly reduces this, but the position is then held only by gearbox friction.
+
 **Servo 2 is optional:** if all Servo 2 values are zero, only Servo 1 (Pin 12/13) is active and Pin 11 remains available as a regular relay channel.
 
 > ⚠️ **Important:**

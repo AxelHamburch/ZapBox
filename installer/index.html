@@ -504,6 +504,20 @@
                     </div>
                 </div>
                 
+                <!-- 180° servo standstill option (visible when a pin is set to 180° servo) -->
+                <div id="servoStandstillSection" class="input-wrapper" style="display: none; margin-top: 25px;">
+                    <div>
+                        <label for="servoStandstill">180° Servo standstill option</label>
+                        <select name="servoStandstill" id="servoStandstill">
+                            <option value="hold" selected>At standstill - hold position (default)</option>
+                            <option value="release">At standstill - no power to the servo</option>
+                        </select>
+                    </div>
+                    <div style="display: flex; align-items: flex-start;">
+                        <p style="margin: 0; padding-left: 10px; font-size: 11px; color: #888; font-style: italic; border-left: 3px solid #888;"><strong>Hold position:</strong> The servo actively holds its position. If the ZapBox is reset or restarted, a control pulse may be cut off midway, which can make the servo move briefly and unexpectedly.<br><strong>No power to the servo:</strong> The control signal is switched off shortly after the servo has returned to its start position. This greatly reduces unwanted movement on a reset, but the position is then held only by the friction of the gearbox.</p>
+                    </div>
+                </div>
+
                 <p style="margin: 15px 0 0 0; font-size: 11px; color: #888; font-style: italic;">
                     Servos become active when their values are non-zero. "Relay function (external relay)" uses Pin 13/10 as a standard relay output — an external relay module must be connected. Special Mode (blink, pulse, etc.) works for relays (Pin 12/11) and relay-function pins (Pin 13/10), but not for servo pins.
                 </p>
@@ -1266,7 +1280,9 @@
             { "name": "authDualPage",  "value": "no"  },
             { "name": "authTeachPin",  "value": ""    },
             // protectionCircuit: "yes" = hard cap of 2 s on relay activations (read by name in firmware)
-            { "name": "protectionCircuit", "value": "no" }
+            { "name": "protectionCircuit", "value": "no" },
+            // servoStandstill: "release" = 180° servo signal off at standstill (read by name in firmware)
+            { "name": "servoStandstill", "value": "hold" }
         ]
 
         // Setup Web Serial using serial.js
@@ -1867,6 +1883,16 @@
                 }
                 updateIOExpanderFieldState();
 
+                // 180° servo standstill option — by name; absent in older configs means hold
+                {
+                    const ssData = configData.find(c => c && c.name === "servoStandstill");
+                    const ssVal = (ssData && ssData.value === "release") ? "release" : "hold";
+                    let ss = config.find(c => c.name === "servoStandstill");
+                    if (!ss) { ss = { name: "servoStandstill", value: "hold" }; config.push(ss); }
+                    ss.value = ssVal;
+                    document.getElementById("servoStandstill").value = ssVal;
+                }
+
                 // Protection circuit — by name; absent in older configs means Off
                 {
                     const pcData = configData.find(c => c && c.name === "protectionCircuit");
@@ -2089,6 +2115,13 @@
             // Identity teach PIN (index 52) — one-time use, cleared after write
             if (!config[52]) config[52] = { name: "authTeachPin", value: "" };
             config[52].value = authTeachPin.value.trim();
+
+            // 180° servo standstill option — looked up by name
+            {
+                let ss = config.find(c => c.name === "servoStandstill");
+                if (!ss) { ss = { name: "servoStandstill", value: "hold" }; config.push(ss); }
+                ss.value = document.getElementById("servoStandstill").value || "hold";
+            }
 
             // Protection circuit (hard cap on relay activation time) — looked up by name
             {
@@ -2388,6 +2421,10 @@
             pin10Servo180Duration.disabled = !(pin10ModeValue === 'servo180' && isServo);
             pin10Servo360Speed.disabled = !(pin10ModeValue === 'servo360' && isServo);
             pin10Servo360Duration.disabled = !(pin10ModeValue === 'servo360' && isServo);
+
+            // Standstill option applies to 180° servos only
+            const has180 = isServo && (pin13ModeValue === 'servo180' || pin10ModeValue === 'servo180');
+            document.getElementById('servoStandstillSection').style.display = has180 ? 'grid' : 'none';
         }
 
         multiControl.addEventListener("change", (event) => {
@@ -2557,6 +2594,10 @@
                     servoConfigRows += row('Pin 10 - 360&deg; Servo Spin Duration (ms)', inputVal('pin10Servo360Duration'));
                 }
                 
+                if (pin13ModeVal === 'servo180' || pin10ModeVal === 'servo180') {
+                    servoConfigRows += row('180&deg; Servo standstill option', selText('servoStandstill'));
+                }
+
                 sections += section('Servo Configuration', servoConfigRows);
             }
 

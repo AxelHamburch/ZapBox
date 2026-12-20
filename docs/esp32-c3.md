@@ -86,6 +86,8 @@ Each flex channel (GPIO 6 and GPIO 7) is configured independently in the Web Ins
 | `monitor` | **Sensor** — blocks the next payment until the path is cleared |
 | `level` | **Sensor** — blocks payments when the supply bin is empty (HIGH = empty) |
 
+**180° Servo standstill option** — `hold position` *(default)* keeps the control signal active; a reset can cut off a pulse midway and make the servo move briefly. `no power to the servo` switches the signal off about 1.5 s after the servo has been sent to its start position, which greatly reduces this, but the position is then held only by gearbox friction. The setting applies to both flex channels.
+
 ---
 
 ## Shared Features

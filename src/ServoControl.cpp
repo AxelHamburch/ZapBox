@@ -4,6 +4,7 @@
 #include "Log.h"
 #include <ESP32Servo.h>
 #include <Preferences.h>
+#include <esp_timer.h>
 
 static Servo servo1;  // Display: Pin 13 positional | Headless: Pin 12 (servo180)
 static Servo servo2;  // Display: Pin 10 continuous  | Headless: Pin 12 (servo360)
@@ -31,6 +32,73 @@ static void saveServoPos(const char* key, int pos) {
   p.end();
 }
 
+// ── Standstill option (180° servos) ─────────────────────────────────────────
+// A reset that hits a control pulse cuts it short, and the servo reads the shorter
+// pulse as a smaller angle and twitches. With servoConfig.releaseAtStandstill the
+// pulses are switched off once the servo rests at Start, so there is none to cut.
+// release() writes duty 0, which takes effect at the next PWM period; detach()
+// would disconnect the pin immediately and could itself cut a pulse.
+static const uint64_t SERVO_SETTLE_US = 1500000;  // time to physically reach Start
+static const int RELEASE_SLOTS = 6;               // max. 180° servos on one board
+struct ReleaseSlot {
+  Servo* srv = nullptr;
+  esp_timer_handle_t timer = nullptr;
+  bool pending = false;
+};
+static ReleaseSlot releaseSlots[RELEASE_SLOTS];
+static SemaphoreHandle_t releaseMutex = nullptr;  // One-for-All moves servos from several tasks
+
+static void onReleaseTimer(void* arg) {
+  ReleaseSlot* slot = static_cast<ReleaseSlot*>(arg);
+  xSemaphoreTake(releaseMutex, portMAX_DELAY);
+  if (slot->pending) {
+    slot->pending = false;
+    slot->srv->release();
+  }
+  xSemaphoreGive(releaseMutex);
+}
+
+// Called once per 180° servo from initServos() (setup, single task).
+static void registerForRelease(Servo& srv) {
+  if (!servoConfig.releaseAtStandstill) return;
+  if (releaseMutex == nullptr) releaseMutex = xSemaphoreCreateMutex();
+  if (releaseMutex == nullptr) return;
+  for (ReleaseSlot& slot : releaseSlots) {
+    if (slot.srv != nullptr) continue;
+    esp_timer_create_args_t args = {};
+    args.callback = onReleaseTimer;
+    args.arg = &slot;
+    args.name = "servo_release";
+    if (esp_timer_create(&args, &slot.timer) == ESP_OK) slot.srv = &srv;
+    return;
+  }
+}
+
+// Servo has been sent to Start: switch the signal off after the settle time.
+// Does nothing in "hold position" mode (no slot registered).
+static void scheduleRelease(Servo& srv) {
+  for (ReleaseSlot& slot : releaseSlots) {
+    if (slot.srv != &srv) continue;
+    xSemaphoreTake(releaseMutex, portMAX_DELAY);
+    esp_timer_stop(slot.timer);
+    slot.pending = (esp_timer_start_once(slot.timer, SERVO_SETTLE_US) == ESP_OK);
+    xSemaphoreGive(releaseMutex);
+    return;
+  }
+}
+
+// A new move starts: a pending switch-off must not interrupt it.
+static void cancelRelease(Servo& srv) {
+  for (ReleaseSlot& slot : releaseSlots) {
+    if (slot.srv != &srv) continue;
+    xSemaphoreTake(releaseMutex, portMAX_DELAY);
+    slot.pending = false;
+    esp_timer_stop(slot.timer);
+    xSemaphoreGive(releaseMutex);
+    return;
+  }
+}
+
 // Attach on demand and assert Start before the first sweep (no-op if already there).
 static void ensureServo180Attached(Servo& srv, int pin, int start, const char* name) {
   if (srv.attached()) return;
@@ -46,6 +114,8 @@ static void initServo180Deferred(Servo& srv, int pin, int start, const char* key
   LOG_INFO("Servo", String(name) + " homing to start (" + start + "°)");
   ensureServo180Attached(srv, pin, start, name);
   saveServoPos(key, start);
+  registerForRelease(srv);
+  scheduleRelease(srv);
 }
 
 #ifdef BOARD_ESP32C3_21_1
@@ -91,15 +161,18 @@ static void slowSweep(Servo &srv, int fromAngle, int toAngle, int duration_ms) {
 
 // Sweep Start -> End; the stored position is End until the servo is back at Start.
 static void sweepOut180(Servo& srv, int pin, int start, int end, int dur, const char* key, const char* name) {
+  cancelRelease(srv);
   ensureServo180Attached(srv, pin, start, name);
   saveServoPos(key, end);
   slowSweep(srv, start, end, dur);
 }
 
 static void sweepBack180(Servo& srv, int pin, int start, int end, int dur, const char* key, const char* name) {
+  cancelRelease(srv);
   ensureServo180Attached(srv, pin, start, name);
   slowSweep(srv, end, start, dur);
   saveServoPos(key, start);
+  scheduleRelease(srv);
 }
 
 void initServos() {
