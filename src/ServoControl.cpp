@@ -44,6 +44,8 @@ struct ReleaseSlot {
   Servo* srv = nullptr;
   esp_timer_handle_t timer = nullptr;
   bool pending = false;
+  int pin = -1;                // for the log line only
+  const char* name = "";
 };
 static ReleaseSlot releaseSlots[RELEASE_SLOTS];
 static SemaphoreHandle_t releaseMutex = nullptr;  // One-for-All moves servos from several tasks
@@ -51,15 +53,17 @@ static SemaphoreHandle_t releaseMutex = nullptr;  // One-for-All moves servos fr
 static void onReleaseTimer(void* arg) {
   ReleaseSlot* slot = static_cast<ReleaseSlot*>(arg);
   xSemaphoreTake(releaseMutex, portMAX_DELAY);
-  if (slot->pending) {
+  const bool released = slot->pending;
+  if (released) {
     slot->pending = false;
     slot->srv->release();
   }
   xSemaphoreGive(releaseMutex);
+  if (released) LOG_INFO("Servo", String(slot->name) + " (Pin " + slot->pin + ") at standstill: signal off");
 }
 
 // Called once per 180° servo from initServos() (setup, single task).
-static void registerForRelease(Servo& srv) {
+static void registerForRelease(Servo& srv, int pin, const char* name) {
   if (!servoConfig.releaseAtStandstill) return;
   if (releaseMutex == nullptr) releaseMutex = xSemaphoreCreateMutex();
   if (releaseMutex == nullptr) return;
@@ -69,6 +73,8 @@ static void registerForRelease(Servo& srv) {
     args.callback = onReleaseTimer;
     args.arg = &slot;
     args.name = "servo_release";
+    slot.pin = pin;
+    slot.name = name;
     if (esp_timer_create(&args, &slot.timer) == ESP_OK) slot.srv = &srv;
     return;
   }
@@ -114,7 +120,7 @@ static void initServo180Deferred(Servo& srv, int pin, int start, const char* key
   LOG_INFO("Servo", String(name) + " homing to start (" + start + "°)");
   ensureServo180Attached(srv, pin, start, name);
   saveServoPos(key, start);
-  registerForRelease(srv);
+  registerForRelease(srv, pin, name);
   scheduleRelease(srv);
 }
 
